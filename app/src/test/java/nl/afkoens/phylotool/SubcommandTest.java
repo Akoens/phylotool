@@ -84,6 +84,11 @@ class SubcommandTest {
   }
 
   @Test
+  void maxGapFractionOutsideZeroToOneIsUsageError() throws URISyntaxException {
+    assertEquals(2, run("distance", resource("/fasta/aligned.fasta"), "--max-gap-fraction", "1.5").code);
+  }
+
+  @Test
   void treePrintsNewickFromPhylipMatrix() throws URISyntaxException {
     Result r = run("tree", resource("/phylip/additive.phy"));
     assertEquals(0, r.code, r.err);

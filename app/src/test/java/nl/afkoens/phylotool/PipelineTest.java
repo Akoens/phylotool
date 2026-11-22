@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import nl.afkoens.phylotool.align.LinearGap;
 import nl.afkoens.phylotool.align.MatchMismatch;
 import nl.afkoens.phylotool.align.NeedlemanWunsch;
+import nl.afkoens.phylotool.distance.DistanceCalculator;
 import nl.afkoens.phylotool.distance.JukesCantor;
 import nl.afkoens.phylotool.io.InvalidInputException;
 import nl.afkoens.phylotool.model.Alignment;
@@ -50,20 +51,20 @@ class PipelineTest {
   void jukesCantorOnOneDifferenceInTenSites() {
     var aln = new Alignment(List.of("a", "b"), List.of("ACGTACGTAC", "ACGTACGTAA"));
     double p = 0.1;
-    assertEquals(-0.75 * Math.log(1 - 4 * p / 3), JukesCantor.compute(aln, 1.0).d()[0][1], 1e-12);
+    assertEquals(-0.75 * Math.log(1 - 4 * p / 3), new DistanceCalculator(new JukesCantor()).compute(aln, 1.0).d()[0][1], 1e-12);
   }
 
   // Y in the last column is skipped, so 9 sites are compared and none differ.
   @Test
   void jukesCantorIgnoresAmbiguousPositions() {
     var aln = new Alignment(List.of("a", "b"), List.of("ACGTACGTAC", "ACGTACGTAY"));
-    assertEquals(0.0, JukesCantor.compute(aln, 1.0).d()[0][1]);
+    assertEquals(0.0, new DistanceCalculator(new JukesCantor()).compute(aln, 1.0).d()[0][1]);
   }
 
   @Test
   void saturatedPairIsReported() {
     var aln = new Alignment(List.of("a", "b"), List.of("ACGT", "CATG"));
-    assertThrows(InvalidInputException.class, () -> JukesCantor.compute(aln, 1.0));
+    assertThrows(InvalidInputException.class, () -> new DistanceCalculator(new JukesCantor()).compute(aln, 1.0));
   }
 
   // Classic additive 4-taxon tree: NJ must recover the exact branch lengths.
