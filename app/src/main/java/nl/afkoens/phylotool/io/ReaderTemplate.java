@@ -1,0 +1,25 @@
+package nl.afkoens.phylotool.io;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Template Method: every reader loads the file, parses its structure, then validates its content. */
+public abstract class ReaderTemplate<T> {
+
+  public final T read(Path path) {
+    String raw;
+    try {
+      raw = Files.readString(path);
+    } catch (IOException e) {
+      throw new InvalidInputException("cannot read " + path + ": " + e.getMessage());
+    }
+    return validate(parse(raw));
+  }
+
+  /** Structure: turns the text into a value, or throws InvalidInputException. */
+  protected abstract T parse(String raw);
+
+  /** Content: checks and normalises the parsed value, or throws InvalidInputException. */
+  protected abstract T validate(T parsed);
+}

@@ -1,0 +1,30 @@
+package nl.afkoens.phylotool.cli;
+
+import nl.afkoens.phylotool.io.InvalidInputException;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+
+@Command(name = "phylotool", mixinStandardHelpOptions = true, version = "phylotool 0.1",
+    description = "DNA FASTA to Newick tree.",
+    subcommands = {RunCommand.class, AlignCommand.class, MsaCommand.class, DistanceCommand.class,
+        TreeCommand.class})
+public class App implements Runnable {
+
+  public static void main(String[] args) {
+    System.exit(commandLine().execute(args));
+  }
+
+  /** Bad input data exits with 1, everything else that goes wrong with 2. */
+  public static CommandLine commandLine() {
+    return new CommandLine(new App())
+        .setExecutionExceptionHandler((e, cmd, parse) -> {
+          cmd.getErr().println("error: " + e.getMessage());
+          return e instanceof InvalidInputException ? 1 : 2;
+        });
+  }
+
+  @Override
+  public void run() {
+    new CommandLine(this).usage(System.out);
+  }
+}

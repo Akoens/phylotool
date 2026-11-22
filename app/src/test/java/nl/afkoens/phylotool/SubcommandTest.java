@@ -1,0 +1,106 @@
+package nl.afkoens.phylotool;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.net.URISyntaxException;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+
+import nl.afkoens.phylotool.cli.App;
+
+class SubcommandTest {
+
+  record Result(int code, String out, String err) {}
+
+  private static String resource(String name) throws URISyntaxException {
+    return Path.of(SubcommandTest.class.getResource(name).toURI()).toString();
+  }
+
+  private static Result run(String... args) {
+    var out = new ByteArrayOutputStream();
+    var err = new ByteArrayOutputStream();
+    PrintStream oldOut = System.out, oldErr = System.err;
+    System.setOut(new PrintStream(out));
+    System.setErr(new PrintStream(err));
+    try {
+      int code = App.commandLine().setErr(new java.io.PrintWriter(err, true)).execute(args);
+      return new Result(code, out.toString(), err.toString());
+    } finally {
+      System.setOut(oldOut);
+      System.setErr(oldErr);
+    }
+  }
+
+  @Test
+  void alignPrintsAlignedFastaAndScore() throws URISyntaxException {
+    Result r = run("align", resource("/fasta/multi.fasta"));
+    assertEquals(0, r.code, r.err);
+    String[] lines = r.out.split("\n");
+    assertEquals(4, lines.length);
+    assertEquals(">seq1", lines[0]);
+    assertEquals(">seq2", lines[2]);
+    assertEquals(lines[1].length(), lines[3].length());
+    assertEquals("ACGTACGT", lines[1].replace("-", ""));
+    assertTrue(r.err.contains("score: "), r.err);
+  }
+
+  @Test
+  void alignNeedsAtLeastTwoSequences() throws URISyntaxException {
+    assertEquals(1, run("align", resource("/fasta/single.fasta")).code);
+  }
+
+  @Test
+  void msaPrintsEqualLengthRowsInInputOrder() throws URISyntaxException {
+    Result r = run("msa", resource("/fasta/multi.fasta"));
+    assertEquals(0, r.code, r.err);
+    String[] lines = r.out.split("\n");
+    assertEquals(6, lines.length);
+    assertEquals(">seq1", lines[0]);
+    assertEquals(">seq3", lines[4]);
+    assertEquals(lines[1].length(), lines[3].length());
+    assertEquals(lines[1].length(), lines[5].length());
+  }
+
+  @Test
+  void distancePrintsPhylipWithJukesCantorValues() throws URISyntaxException {
+    Result r = run("distance", resource("/fasta/aligned.fasta"));
+    assertEquals(0, r.code, r.err);
+    String[] lines = r.out.split("\n");
+    assertEquals("3", lines[0]);
+    String[] rowA = lines[1].split(" ");
+    assertEquals("a", rowA[0]);
+    assertEquals(-0.75 * Math.log(1 - 4 * 0.1 / 3), Double.parseDouble(rowA[2]), 1e-6);
+  }
+
+  @Test
+  void distanceRejectsUnequalRowLengthsWithExitCode1() throws URISyntaxException {
+    Result r = run("distance", resource("/fasta/unequal_lengths.fasta"));
+    assertEquals(1, r.code);
+    assertTrue(r.err.startsWith("error: "), r.err);
+  }
+
+  @Test
+  void treePrintsNewickFromPhylipMatrix() throws URISyntaxException {
+    Result r = run("tree", resource("/phylip/additive.phy"));
+    assertEquals(0, r.code, r.err);
+    assertEquals("((A:1.000000,B:2.000000):3.000000,C:1.000000,D:2.000000);\n", r.out);
+  }
+
+  @Test
+  void subcommandsHonourOutputOption(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+    Path out = dir.resolve("t.nwk");
+    Result r = run("tree", resource("/phylip/additive.phy"), "-o", out.toString());
+    assertEquals(0, r.code, r.err);
+    assertEquals("", r.out);
+    assertTrue(java.nio.file.Files.readString(out).endsWith(");\n"));
+  }
+
+  @Test
+  void unknownSubcommandIsUsageError() {
+    assertEquals(2, run("frobnicate").code);
+  }
+}

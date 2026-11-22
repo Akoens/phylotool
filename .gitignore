@@ -14,3 +14,6 @@ bin/
 # Ignore Kotlin plugin data
 .kotlin
 kls_database.db
+
+CLAUDE.md
+workplan/

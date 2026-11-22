@@ -22,7 +22,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation(libs.picocli)
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
@@ -34,7 +34,8 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "nl.afkoens.phylotool.App"
+    mainClass = "nl.afkoens.phylotool.cli.App"
+    applicationName = "phylotool"
 }
 
 tasks.named<Test>("test") {

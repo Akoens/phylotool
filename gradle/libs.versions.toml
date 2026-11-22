@@ -2,9 +2,9 @@
 # https://docs.gradle.org/current/userguide/version_catalogs.html#sec::toml-dependencies-format
 
 [versions]
-guava = "33.5.0-jre"
+picocli = "4.7.7"
 junit-jupiter = "6.0.1"
 
 [libraries]
-guava = { module = "com.google.guava:guava", version.ref = "guava" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit-jupiter" }

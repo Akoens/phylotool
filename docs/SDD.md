@@ -1,7 +1,5 @@
 # Software Design Document
 
-Open work is tracked as GitHub issues and milestones, not in this file.
-
 ## 1. Project overview
 
 ### 1.1 Description
@@ -81,14 +79,6 @@ alignment does not feed the pipeline, and protein is the largest change.
 
 Deadline: 17 November 2026.
 
-| Milestone                   | Due    | Contents                                       |
-|-----------------------------|--------|------------------------------------------------|
-| M1 Design and foundations   | 1 Nov  | SDD, UML, test plan, CI, CLI skeleton, story 1 |
-| M2 Core algorithms          | 6 Nov  | Stories 2, 6, 7                                |
-| M3 MVP pipeline             | 10 Nov | Stories 5, 9, 10                               |
-| M4 Extras, benchmark, video | 14 Nov | Story 4 and 8 or 3, benchmark, video, README   |
-| Submission                  | 17 Nov | Buffer and final pass                          |
-
 ## 2. Requirements
 
 ### 2.1 Functional requirements (user stories)
@@ -99,8 +89,9 @@ analyse my own data.
 
 - AC: multi-record FASTA is parsed into id + sequence pairs.
 - AC: a malformed or empty file gives a clear error and a non-zero exit code.
-- AC: sequences are validated as DNA (A, C, G, T/U, N); anything else is
-  rejected with a message naming the record and the offending character.
+- AC: sequences are validated as DNA: A, C, G, T/U and the IUPAC ambiguity
+  codes (N, R, Y, S, W, K, M, B, D, H, V). Anything else is rejected with a
+  message naming the record and the offending character.
 - AC: lowercase is accepted and normalised to uppercase.
 - AC: a file mixing T and U is rejected with an error. A file with only U is
   converted to T internally.
@@ -147,7 +138,8 @@ alignment (Jukes-Cantor), so that I can build a tree from them.
 - AC: saturated pairs (p >= 0.75, distance undefined) are reported, not
   silently dropped.
 - AC: by default each pair ignores the columns where either sequence has a
-  gap (pairwise deletion). Positions with N are ignored in the same way.
+  gap (pairwise deletion). Positions with an ambiguity code are ignored in the
+  same way.
 - AC: `--max-gap-fraction <f>` first removes every alignment column whose gap
   fraction is above `f`. The default is 1.0 (nothing removed).
 
@@ -268,20 +260,12 @@ Consequence: Tree contains both UPGMA and neighbour joining.
 **ADR-5: Strategy pattern for models.**
 Decision: gap penalty, distance model and scoring are interfaces with one
 implementation each in the MVP. Consequence: affine gaps (story 4) and protein
-distances (story 11) are new implementations, and the pattern is the topic of
-the OOP video.
+distances (story 11) are new implementations.
 
 ### 3.4 UML
 
-Suggestion: write the diagrams in Mermaid inside `docs/`, since GitHub renders
-them and they stay in version control. Three diagrams are enough:
-
-1. Component diagram of the eight components and their dependencies (3.2).
-2. Class diagram of the core types (`Sequence`, `Alphabet`, `ScoringMatrix`,
-   `Alignment`, `DistanceMatrix`, `Tree`) and the Strategy interfaces.
-3. Sequence diagram of the `run` pipeline.
-
-TBD: the diagrams themselves (milestone M1).
+Find the diagrams as a Mermaid file inside `docs/`, since GitHub renders
+them and they stay in version control.
 
 ## 4. Detailed design
 
@@ -315,8 +299,6 @@ specify the penalty values, using the Strategy pattern (ADR-5).
   Robinson-Foulds distance, and against an IQ-TREE tree on the same alignment.
 - **Speed:** time each stage while growing the number and length of sequences,
   and report how runtime grows.
-
-TBD: the simulation script and result tables (milestone M4).
 
 ## 6. Glossary
 
@@ -358,7 +340,7 @@ MSA. Here built with UPGMA.
 
 **UPGMA**
 A clustering method that repeatedly joins the two closest groups and assumes a
-constant rate of evolution.
+constant rate of evolution.ignore.
 
 **Neighbour joining (NJ)**
 A distance-based tree method that does not assume a constant rate, and gives an
@@ -378,7 +360,7 @@ counting how often each split reappears, to estimate support per branch.
 
 ## 7. References
 
-**General terminology**
+### General terminology
 
 - <https://en.wikipedia.org/wiki/Sequence_alignment>
 - <https://en.wikipedia.org/wiki/Needleman%E2%80%93Wunsch_algorithm>
@@ -386,10 +368,11 @@ counting how often each split reappears, to estimate support per branch.
 - <https://en.wikipedia.org/wiki/Algorithmic_paradigm>
 - <https://en.wikipedia.org/wiki/MAFFT>
 
-**Benchmark reference sets for MSA**
+### Benchmark reference sets for MSA
 
 BAliBASE is protein-only, so it is not used for the DNA MVP. It becomes
 relevant with story 11.
 
 - <https://bioinformaticshome.com/tools/msa/descriptions/BAliBASE.html>
 - <https://bigest-icube.fr/balibase/BAliBASE_R9/>
+- <https://bigest-icube.fr/balibase/BalibaseDownload>
