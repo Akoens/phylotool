@@ -41,8 +41,7 @@ The course requires:
 1. A working tool (the MVP below).
 2. An analysis and benchmark of the tool (section 5.2).
 3. UML diagrams (section 3.4).
-4. A video about an OOP concept (planned topic: polymorphism through the
-   Strategy pattern, using the scoring, gap and distance models).
+4. A video about an OOP concept, made separately from this project.
 
 ### 1.4 Scope and MVP
 
@@ -60,12 +59,15 @@ nothing in Align changes.
 | yes    | 5 Multiple sequence alignment | progressive MSA, UPGMA guide tree |
 | yes    | 6 Distance matrix             | Jukes-Cantor, gap-column filter   |
 | yes    | 7 Build a tree                | neighbour joining, Newick output  |
-| yes    | 9 One command pipeline        | no intermediate files yet         |
+| yes    | 9 One command pipeline        | intermediate files optional       |
 | yes    | 10 Usable CLI                 | `--help`, stdout/stderr split     |
 | no     | 3 Local alignment             |                                   |
 | no     | 4 Affine gap penalties        | linear gaps only in MVP           |
 | no     | 8 Bootstrap support           |                                   |
 | no     | 11 Protein support            |                                   |
+
+Delivered after the MVP: stories 3 (local alignment), 4 (affine gap penalties)
+and 8 (bootstrap support). Story 11 (protein support) is not implemented.
 
 Out of the MVP on purpose: stories 3, 4, 8 and 11. All of them extend a
 working pipeline and none is needed for a first FASTA-to-tree result.
@@ -121,8 +123,9 @@ compare a whole gene family at once.
 
 - AC: output is an aligned FASTA where all rows have equal length.
 - AC: removing the gaps from each output row gives back the input sequence.
-- AC: the guide tree is built with UPGMA from pairwise NW distances; sequences
-  are then merged progressively along that tree (ADR-4).
+- AC: the guide tree is built with UPGMA from the p-distances of all pairwise
+  alignments; sequences are then merged progressively along that tree
+  (ADR-4).
 - AC: quality is checked on simulated DNA families with a known true
   alignment (sum-of-pairs score against the truth, section 5.2).
 
@@ -177,7 +180,7 @@ tool without reading the source.
 - AC: results go to stdout or `-o <file>`, errors to stderr.
 - AC: exit code 0 on success, 1 on invalid input data, 2 on invalid usage.
 
-**11. Protein support** (IO, Align, Distance) - post-MVP
+**11. Protein support** (IO, Align, Distance) - post-MVP, not implemented
 As a researcher, I want to analyse protein sequences, so that I can study
 distantly related genes where DNA is too diverged.
 
@@ -197,9 +200,11 @@ distantly related genes where DNA is too diverged.
   (stories 1, 9, 10).
 - **Portability:** runs on Java 21, locally and on a server, without a GUI.
 - **Performance:** handles up to 100 sequences of up to 5,000 bases within a
-  few minutes on a laptop. Pairwise alignment uses O(n*m) memory, so this
-  limit is documented rather than worked around. The benchmark (5.2) measures
-  the actual runtime growth.
+  few minutes on a laptop. Measured: `run` on 100 simulated sequences of 5,000
+  bases takes 194.50 s on a 6-core laptop (see 5.2). Pairwise alignment keeps
+  an O(n*m) traceback, so memory grows with length squared; this limit is
+  documented rather than worked around. The benchmark (5.2) measures the
+  runtime growth.
 - **Extensibility:** protein support (story 11) must not change the Align
   package (ADR-1).
 - **Maintainability:** every story has tests written before its code (ADR-3).
@@ -209,30 +214,41 @@ distantly related genes where DNA is too diverged.
 ### 3.1 Technology and dependencies
 
 - Java 21, Gradle (Kotlin DSL), base package `nl.afkoens.phylotool`.
-- picoCLI for the command line.
-- JUnit Jupiter for tests.
+- picoCLI 4.7.7 for the command line.
+- JUnit Jupiter 6.0.1 for tests.
+- Python 3, standard library only, for the benchmark kit in `benchmark/`.
 
 ### 3.2 Components
 
-1. Cli: one picoCLI subcommand class per stage (`align`, `msa`, `distance`,
-   `tree`, `bootstrap`, `run`), plus the top-level command.
-2. Model: the immutable data types every component shares: `Sequence`,
-   `Alphabet`, `Alignment`, `DistanceMatrix`, `Tree` (which writes Newick), and
-   `InvalidInputException` for bad input data.
-3. IO: reading FASTA, aligned FASTA and PHYLIP files; writing aligned FASTA
-   and PHYLIP.
-4. Align: pairwise alignment, `ScoringMatrix`, gap models.
-5. MSA: guide tree and progressive alignment.
-6. Distance: distance models and the gap-column filter.
-7. Tree: UPGMA and neighbour joining.
-8. Bootstrap: column resampling and split counting.
-9. Pipeline: runs the stages in order.
+One package per component, under `nl.afkoens.phylotool`:
+
+1. `cli`: `App` (the top-level command), one subcommand class per stage
+   (`AlignCommand`, `MsaCommand`, `DistanceCommand`, `TreeCommand`,
+   `BootstrapCommand`, `RunCommand`), and the shared options `OutputOption`
+   and `GapOptions`.
+2. `model`: the immutable data types every component shares: `Sequence`,
+   `Alphabet`, `Alignment`, `DistanceMatrix`, `Tree` (which writes Newick),
+   and `InvalidInputException` for bad input data.
+3. `io`: `ReaderTemplate` with `FastaReader`, `AlignedFastaReader` and
+   `PhylipReader`; `Writers` for aligned FASTA and PHYLIP.
+4. `align`: `ScoringMatrix` with `MatchMismatch`; `GapPenalty` with
+   `LinearGap` and `AffineGap`; `ProfileAligner` with `NeedlemanWunsch` and
+   `Gotoh`; `SmithWaterman`; `ColumnScores`, the profile column scores both
+   global aligners share.
+5. `msa`: `ProgressiveAligner`.
+6. `distance`: `DistanceModel` with `JukesCantor`, and `DistanceCalculator`
+   with the gap-column filter.
+7. `tree`: `Upgma` and `NeighborJoining`.
+8. `bootstrap`: `Bootstrap` (column resampling) and `Splits` (split
+   counting).
+9. `pipeline`: `Pipeline`, which runs the stages in order.
 
 Dependencies point one way. Cli depends on IO and on the component each
 subcommand runs: `run` goes through Pipeline, and the stage subcommands call
 their own component directly. Pipeline depends on MSA, Distance and Tree. MSA
-depends on Align and Tree. Every component depends on Model, and Model depends
-on nothing.
+depends on Align and Tree. Bootstrap receives its tree builder as a function,
+so it depends on Model only. Every component depends on Model, and Model
+depends on nothing.
 
 Data flow: FASTA file, then `List<Sequence>`, then `Alignment`, then
 `DistanceMatrix`, then `Tree`, then Newick text.
@@ -255,15 +271,38 @@ component gets its own subcommand class.
 Decision: test cases are written before the code they cover (see 1.2).
 
 **ADR-4: UPGMA guide tree for progressive MSA.**
-Decision: the MSA guide tree is built from pairwise NW distances with UPGMA;
+Decision: the MSA guide tree is built from pairwise alignment distances with UPGMA;
 sequences are merged along it, profile against profile. Alternative considered:
 aligning in input order, which is simpler but gives worse results.
 Consequence: Tree contains both UPGMA and neighbour joining.
 
 **ADR-5: Strategy pattern for models.**
 Decision: gap penalty, distance model and scoring are interfaces with one
-implementation each in the MVP. Consequence: affine gaps (story 4) and protein
-distances (story 11) are new implementations.
+implementation each in the MVP. Algorithms receive them through the
+constructor. Consequence: affine gaps (story 4) and protein distances (story
+11) are new implementations; `AffineGap` was added this way.
+
+**ADR-6: Template Method for file readers.**
+Decision: `ReaderTemplate` fixes the order of every read: load the file, parse
+its structure, validate its content. `FastaReader`, `AlignedFastaReader` and
+`PhylipReader` fill in the two steps. Consequence: every reader reports a
+missing file the same way, and a new format is one subclass.
+
+**ADR-7: benchmark kit in standard-library Python.**
+Decision: the benchmark simulates DNA families with a known true alignment and
+tree, scores phylotool against that truth, and adds the real 16S sets in
+`data/` for timing and a sanity check. It uses only the Python standard
+library. Alternative considered: a Java benchmark harness, which would not
+need Python but makes calling MAFFT and IQ-TREE and writing CSV more work.
+Consequence: accuracy numbers come from simulated data only, because only
+there the truth is known.
+
+**ADR-8: Gotoh as a separate aligner behind `ProfileAligner`.**
+Decision: affine gaps get their own `Gotoh` class with three states per cell.
+`ProfileAligner.of` picks `NeedlemanWunsch` when gap open equals gap extend,
+and `Gotoh` otherwise. Alternative considered: one aligner that always keeps
+three states. Consequence: linear gaps keep the faster single-state path, and
+their output stays byte-identical to the golden files.
 
 ### 3.4 UML
 
@@ -274,24 +313,67 @@ renders them and they stay in version control.
 
 ### 4.1 Sequence alignment
 
-Pairwise Sequence Alignment (PSA) is split up in two styles, global and local
-alignment. Global alignment implements the Needleman-Wunsch algorithm and local
-alignment the Smith-Waterman algorithm. Both score with a `ScoringMatrix`.
-Gotoh's gap-open/gap-extend penalties will be built in with CLI options to
-specify the penalty values, using the Strategy pattern (ADR-5).
+Pairwise alignment comes in two styles. Global alignment aligns two sequences
+end to end: `NeedlemanWunsch` for linear gaps, `Gotoh` for affine gaps. Local
+alignment finds the best-scoring region: `SmithWaterman`, linear gaps only.
+All three score residue pairs with a `ScoringMatrix` and gaps with a
+`GapPenalty` (ADR-5).
+
+The global aligners align profiles: lists of equal-length gapped rows. A plain
+pairwise alignment is the case of two profiles of one row each, and the
+progressive MSA merges larger profiles along the guide tree. `ColumnScores`
+turns each profile column into symbol counts once, so a column pair scores
+the sum over symbol pairs of count times count times pair score, divided once
+by the number of row pairs. A column against a gap costs the gap penalty times
+the fraction of its rows that hold a residue. Ties resolve in a fixed order
+(diagonal, then up, then left; in Gotoh M, then X, then Y), so output is
+deterministic.
+
+The aligners keep only two rows of scores and one traceback byte per cell.
+The pairwise alignments that feed the guide tree run in parallel; each pair
+writes only its own two cells of the distance matrix.
+
+### 4.2 Command line contract
+
+Every subcommand takes one input file and writes its result to stdout, or to
+the file given with `-o`/`--output`. Messages go to stderr. Every subcommand
+has `-h`/`--help` and `-V`/`--version`.
+
+| Subcommand | Input | Output | Options (default) |
+|------------|-------|--------|-------------------|
+| `run` | DNA FASTA | Newick | `--alignment-out <file>`, `--matrix-out <file>`, `--max-gap-fraction` (1.0), `--gap-open` (-2), `--gap-extend` (-2), `--bootstrap` (0, none), `--seed` (1) |
+| `align` | DNA FASTA, first two records | aligned FASTA of 2 records; `score:` on stderr, plus `start:` with `--local` | `--gap-open` (-2), `--gap-extend` (-2), `--local` |
+| `msa` | DNA FASTA | aligned FASTA in input order | `--gap-open` (-2), `--gap-extend` (-2) |
+| `distance` | aligned FASTA | PHYLIP distance matrix (Jukes-Cantor) | `--max-gap-fraction` (1.0) |
+| `tree` | PHYLIP distance matrix | Newick (neighbour joining) | none |
+| `bootstrap` | aligned FASTA | Newick with support values | `--replicates` (100), `--seed` (1), `--max-gap-fraction` (1.0) |
+
+Exit codes: 0 on success; 1 on invalid input data (`InvalidInputException`,
+for example a character that is not DNA or saturated distances); 2 on invalid
+usage (picoCLI's `ParameterException`, for example an unknown option, a
+positive gap penalty or `--max-gap-fraction` outside 0 to 1).
 
 ## 5. Test cases
 
 ### 5.1 Test plan
 
-- One test class per story, derived from its acceptance criteria and written
-  before the implementation.
-- Expected values come from textbook examples (for example the Needleman-Wunsch
-  example on Wikipedia), from small cases computed by hand, and from output of
-  MAFFT and IQ-TREE on the same input.
-- Larger outputs (alignments, Newick) are compared against golden files in
-  `app/src/test/resources`.
-- GitHub Actions runs `./gradlew build` on every push.
+- Tests are derived from the acceptance criteria and written before the
+  implementation (ADR-3). The JUnit test classes under `app/src/test/java`:
+  `FastaReaderTest`, `AlignedFastaReaderTest` and `PhylipReaderTest` (IO);
+  `ScoringTest`, `GotohTest` and `SmithWatermanTest` (Align); `DistanceTest`;
+  `BootstrapTest`; `PipelineTest` and `PipelineRunTest` (the stages and
+  Pipeline); `SubcommandTest` (every subcommand, options and exit codes);
+  `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set).
+- Expected values come from textbook examples (for example the
+  Needleman-Wunsch and Smith-Waterman examples on Wikipedia) and from small
+  cases computed by hand.
+- `GoldenTest` compares the full `run` output for `golden/family8.fasta`
+  against the alignment (`family8.aln.fasta`), matrix (`family8.phy`) and tree
+  (`family8.nwk`) pinned in `app/src/test/resources/golden`.
+- The benchmark kit has its own unit tests in `benchmark/test_kit.py`, and
+  compares phylotool with MAFFT and IQ-TREE on the same data (5.2).
+- GitHub Actions (`.github/workflows/build.yml`) runs `./gradlew build` on
+  every push and pull request.
 
 ### 5.2 Benchmark
 
@@ -320,7 +402,8 @@ region of two sequences is found instead of the full-length alignment.
 
 **Scoring matrix**
 A table giving the score for aligning each pair of symbols. For DNA it is a
-4x4 match/mismatch table; protein uses BLOSUM62. `ScoringMatrix` in Align.
+4x4 match/mismatch table (`MatchMismatch`); protein would use BLOSUM62
+(story 11, not implemented). `ScoringMatrix` in Align.
 
 **Sequence Profiles**
 A column-wise summary of an alignment: for each position, how often each symbol
@@ -345,7 +428,7 @@ MSA. Here built with UPGMA.
 
 **UPGMA**
 A clustering method that repeatedly joins the two closest groups and assumes a
-constant rate of evolution.ignore.
+constant rate of evolution.
 
 **Neighbour joining (NJ)**
 A distance-based tree method that does not assume a constant rate, and gives an
@@ -362,6 +445,26 @@ A text format for trees using nested parentheses, e.g. `(A:0.1,B:0.2,C:0.3);`.
 **Bootstrapping**
 Resampling alignment columns with replacement, rebuilding the tree, and
 counting how often each split reappears, to estimate support per branch.
+
+**Template Method**
+A design pattern where a base class fixes the steps of an algorithm and
+subclasses fill in some of them. `ReaderTemplate` fixes load, parse, validate
+(ADR-6).
+
+**Strategy**
+A design pattern where an algorithm receives a replaceable part as an object
+behind an interface. `ScoringMatrix`, `GapPenalty` and `DistanceModel` are
+strategies (ADR-5).
+
+**Sum-of-pairs score (SP)**
+The fraction of residue pairs aligned in the true alignment that a test
+alignment also aligns; 1 means every true pair is found. Used in the
+benchmark.
+
+**Robinson-Foulds distance (RF)**
+The number of splits found in only one of two trees with the same leaves; 0
+means the same topology. Divided by its maximum, 2 × (leaves − 3), it compares
+trees of different sizes.
 
 ## 7. References
 
