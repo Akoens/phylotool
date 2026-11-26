@@ -108,4 +108,23 @@ class SubcommandTest {
   void unknownSubcommandIsUsageError() {
     assertEquals(2, run("frobnicate").code);
   }
+
+  // --- Gap options (story 4) ---
+
+  @Test
+  void positiveGapOpenIsUsageError() throws URISyntaxException {
+    assertEquals(2, run("align", resource("/fasta/multi.fasta"), "--gap-open", "3").code);
+  }
+
+  @Test
+  void affineGapsAreAccepted() throws URISyntaxException {
+    Result r = run("align", resource("/fasta/multi.fasta"), "--gap-open", "-10", "--gap-extend", "-1");
+    assertEquals(0, r.code, r.err);
+  }
+
+  @Test
+  void alignHelpListsGapOptions() {
+    Result r = run("align", "--help");
+    assertTrue(r.out.contains("--gap-open") && r.out.contains("--gap-extend"), r.out);
+  }
 }

@@ -84,15 +84,33 @@ classDiagram
     +open() double
     +extend() double
   }
+  class AffineGap {
+    <<record>>
+    +open() double
+    +extend() double
+  }
+  class ProfileAligner {
+    <<interface>>
+    +align(List~String~ a, List~String~ b) Result
+    +align(String a, String b) Result
+    +of(ScoringMatrix s, GapPenalty g) ProfileAligner$
+  }
   class NeedlemanWunsch {
     +dnaDefaults() NeedlemanWunsch$
-    +align(String a, String b) Result
+    +align(List~String~ a, List~String~ b) Result
+  }
+  class Gotoh {
     +align(List~String~ a, List~String~ b) Result
   }
   ScoringMatrix <|.. MatchMismatch
   GapPenalty <|.. LinearGap
+  GapPenalty <|.. AffineGap
+  ProfileAligner <|.. NeedlemanWunsch
+  ProfileAligner <|.. Gotoh
   NeedlemanWunsch --> ScoringMatrix
   NeedlemanWunsch --> GapPenalty
+  Gotoh --> ScoringMatrix
+  Gotoh --> GapPenalty
   MatchMismatch --> Alphabet
 
   class DistanceModel {
@@ -147,7 +165,7 @@ classDiagram
   class Pipeline {
     +run(List~Sequence~ sequences, double maxGapFraction) Result
   }
-  ProgressiveAligner --> NeedlemanWunsch
+  ProgressiveAligner --> ProfileAligner
   ProgressiveAligner ..> Upgma
   ProgressiveAligner ..> Sequence
   ProgressiveAligner ..> Alignment
@@ -180,7 +198,7 @@ sequenceDiagram
   RunCommand->>Pipeline: run(sequences, maxGapFraction)
   Pipeline->>Pipeline: check at least 2 sequences
   Pipeline->>ProgressiveAligner: align(sequences)
-  Note right of ProgressiveAligner: pairwise NeedlemanWunsch,<br/>UPGMA guide tree,<br/>profile against profile merge
+  Note right of ProgressiveAligner: pairwise ProfileAligner (NW or Gotoh),<br/>UPGMA guide tree,<br/>profile against profile merge
   ProgressiveAligner-->>Pipeline: Alignment
   Pipeline->>DistanceCalculator: compute(alignment, maxGapFraction)
   Note right of DistanceCalculator: JukesCantor.distance(p)<br/>for every pair

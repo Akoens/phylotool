@@ -6,19 +6,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import nl.afkoens.phylotool.align.NeedlemanWunsch;
+import nl.afkoens.phylotool.align.ProfileAligner;
 import nl.afkoens.phylotool.model.Alignment;
 import nl.afkoens.phylotool.model.DistanceMatrix;
 import nl.afkoens.phylotool.model.Sequence;
 import nl.afkoens.phylotool.model.Tree;
 import nl.afkoens.phylotool.tree.Upgma;
 
-/** Progressive MSA: UPGMA guide tree from pairwise NW p-distances, merged profile against profile. */
+/** Progressive MSA: UPGMA guide tree from pairwise p-distances, merged profile against profile. */
 public class ProgressiveAligner {
 
-  private final NeedlemanWunsch nw;
+  private final ProfileAligner nw;
 
-  public ProgressiveAligner(NeedlemanWunsch nw) {
+  public ProgressiveAligner(ProfileAligner nw) {
     this.nw = nw;
   }
 

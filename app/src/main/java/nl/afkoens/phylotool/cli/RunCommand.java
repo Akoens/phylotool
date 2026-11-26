@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
-import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.distance.DistanceCalculator;
 import nl.afkoens.phylotool.distance.JukesCantor;
 import nl.afkoens.phylotool.io.FastaReader;
@@ -25,6 +24,7 @@ import picocli.CommandLine.Spec;
 class RunCommand implements Callable<Integer> {
   @Parameters(index = "0", description = "DNA FASTA file") Path input;
   @Mixin OutputOption output;
+  @Mixin GapOptions gaps;
   @Option(names = "--alignment-out", description = "also write the aligned FASTA") Path alignmentOut;
   @Option(names = "--matrix-out", description = "also write the distance matrix (PHYLIP)") Path matrixOut;
   @Option(names = "--max-gap-fraction", defaultValue = "1.0",
@@ -36,7 +36,7 @@ class RunCommand implements Callable<Integer> {
   public Integer call() throws IOException {
     if (maxGapFraction < 0 || maxGapFraction > 1)
       throw new ParameterException(spec.commandLine(), "--max-gap-fraction must be between 0 and 1");
-    Pipeline pipeline = new Pipeline(new ProgressiveAligner(NeedlemanWunsch.dnaDefaults()),
+    Pipeline pipeline = new Pipeline(new ProgressiveAligner(gaps.aligner()),
         new DistanceCalculator(new JukesCantor()));
     Pipeline.Result r = pipeline.run(new FastaReader().read(input), maxGapFraction);
 

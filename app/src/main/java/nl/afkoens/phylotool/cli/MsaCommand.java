@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.Callable;
 
-import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.io.FastaReader;
 import nl.afkoens.phylotool.io.Writers;
 import nl.afkoens.phylotool.model.InvalidInputException;
@@ -20,12 +19,13 @@ import picocli.CommandLine.Parameters;
 class MsaCommand implements Callable<Integer> {
   @Parameters(index = "0", description = "DNA FASTA file") Path input;
   @Mixin OutputOption output;
+  @Mixin GapOptions gaps;
 
   @Override
   public Integer call() throws IOException {
     List<Sequence> seqs = new FastaReader().read(input);
     if (seqs.size() < 2) throw new InvalidInputException("need at least 2 sequences");
-    output.write(Writers.fasta(new ProgressiveAligner(NeedlemanWunsch.dnaDefaults()).align(seqs)));
+    output.write(Writers.fasta(new ProgressiveAligner(gaps.aligner()).align(seqs)));
     return 0;
   }
 }
