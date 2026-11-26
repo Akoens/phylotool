@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.model.Alignment;
@@ -25,13 +26,15 @@ public class ProgressiveAligner {
     int n = seqs.size();
     List<String> ids = new ArrayList<>();
     double[][] d = new double[n][n];
-    for (int i = 0; i < n; i++) {
-      ids.add(seqs.get(i).id());
-      for (int j = i + 1; j < n; j++) {
-        List<String> p = nw.align(seqs.get(i).residues(), seqs.get(j).residues()).rows();
-        d[i][j] = d[j][i] = pDistance(p.get(0), p.get(1));
-      }
-    }
+    for (Sequence s : seqs) ids.add(s.id());
+    // The pairwise alignments are independent; each pair writes only its own two cells. The stream
+    // runs over all n * n cells, so the work splits evenly; cells on or below the diagonal are skipped.
+    IntStream.range(0, n * n).parallel().forEach(cell -> {
+      int i = cell / n, j = cell % n;
+      if (j <= i) return;
+      List<String> p = nw.align(seqs.get(i).residues(), seqs.get(j).residues()).rows();
+      d[i][j] = d[j][i] = pDistance(p.get(0), p.get(1));
+    });
     Tree guide = n == 1 ? Tree.leaf(ids.get(0)) : Upgma.build(new DistanceMatrix(ids, d));
 
     Map<String, String> byId = new HashMap<>();
