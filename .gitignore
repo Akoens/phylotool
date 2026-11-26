@@ -17,3 +17,6 @@ kls_database.db
 
 CLAUDE.md
 workplan/
+
+benchmark/work/
+__pycache__/
