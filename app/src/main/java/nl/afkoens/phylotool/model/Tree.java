@@ -4,7 +4,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-/** A node of a tree; leaves have a name and no children. */
+/**
+ * A node of a tree; leaves have a name and no children. An internal node may have a name too, such
+ * as a bootstrap support value; Newick writes it after the closing parenthesis.
+ */
 public record Tree(String name, double length, List<Tree> children) {
 
   public static Tree leaf(String name) {
@@ -26,7 +29,8 @@ public record Tree(String name, double length, List<Tree> children) {
   private String write(boolean root) {
     String s = children.isEmpty()
         ? quote(name)
-        : children.stream().map(c -> c.write(false)).collect(Collectors.joining(",", "(", ")"));
+        : children.stream().map(c -> c.write(false)).collect(Collectors.joining(",", "(", ")"))
+            + (name.isEmpty() ? "" : quote(name));
     return root ? s : s + ":" + String.format(Locale.ROOT, "%.6f", length);
   }
 

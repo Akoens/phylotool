@@ -7,7 +7,7 @@ import picocli.CommandLine.Command;
 @Command(name = "phylotool", mixinStandardHelpOptions = true, version = "phylotool 0.1",
     description = "DNA FASTA to Newick tree.",
     subcommands = {RunCommand.class, AlignCommand.class, MsaCommand.class, DistanceCommand.class,
-        TreeCommand.class})
+        TreeCommand.class, BootstrapCommand.class})
 public class App implements Runnable {
 
   public static void main(String[] args) {

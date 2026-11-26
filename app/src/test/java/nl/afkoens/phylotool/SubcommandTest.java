@@ -122,6 +122,24 @@ class SubcommandTest {
     assertEquals(0, r.code, r.err);
   }
 
+  // --- Bootstrap (story 8) ---
+
+  @Test
+  void bootstrapIsReproducibleThroughTheSeed() throws URISyntaxException {
+    String[] args = {"bootstrap", resource("/golden/family8.aln.fasta"), "--replicates", "20", "--seed", "7"};
+    Result first = run(args), second = run(args);
+    assertEquals(0, first.code, first.err);
+    assertEquals(first.out, second.out);
+    assertTrue(java.util.regex.Pattern.compile("\\)\\d+:").matcher(first.out).find(), first.out);
+  }
+
+  @Test
+  void runWritesSupportValuesWhenAskedForBootstrap() throws URISyntaxException {
+    Result r = run("run", resource("/golden/family8.fasta"), "--bootstrap", "10");
+    assertEquals(0, r.code, r.err);
+    assertTrue(java.util.regex.Pattern.compile("\\)\\d+:").matcher(r.out).find(), r.out);
+  }
+
   @Test
   void alignHelpListsGapOptions() {
     Result r = run("align", "--help");

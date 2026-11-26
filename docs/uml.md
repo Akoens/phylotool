@@ -13,6 +13,7 @@ flowchart TD
   cli --> msa
   cli --> distance
   cli --> tree
+  cli --> bootstrap
   cli --> io
   cli --> model
   pipeline --> msa
@@ -25,6 +26,7 @@ flowchart TD
   align --> model
   distance --> model
   tree --> model
+  bootstrap --> model
   io --> model
 ```
 
@@ -174,6 +176,17 @@ classDiagram
   Pipeline --> ProgressiveAligner
   Pipeline --> DistanceCalculator
   Pipeline ..> NeighborJoining
+
+  class Splits {
+    +of(Tree tree) Set~Set~String~~$
+  }
+  class Bootstrap {
+    +annotate(Alignment alignment, Tree original) Tree
+    +skipped() int
+  }
+  Bootstrap ..> Splits
+  Bootstrap ..> Alignment
+  Bootstrap ..> Tree
 ```
 
 ## Sequence of `phylotool run`
