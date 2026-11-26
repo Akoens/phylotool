@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import nl.afkoens.phylotool.model.Alphabet;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 
 public class FastaReader extends ReaderTemplate<List<Sequence>> {

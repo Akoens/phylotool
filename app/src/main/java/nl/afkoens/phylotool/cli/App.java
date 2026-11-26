@@ -1,6 +1,6 @@
 package nl.afkoens.phylotool.cli;
 
-import nl.afkoens.phylotool.io.InvalidInputException;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 

@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import nl.afkoens.phylotool.model.Alignment;
+import nl.afkoens.phylotool.model.InvalidInputException;
 
 class AlignedFastaReaderTest {
 

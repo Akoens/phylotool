@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import nl.afkoens.phylotool.model.DistanceMatrix;
+import nl.afkoens.phylotool.model.InvalidInputException;
 
 /** Reads what Writers.phylip writes: a line with n, then n lines of "id v1 ... vn". */
 public class PhylipReader extends ReaderTemplate<DistanceMatrix> {

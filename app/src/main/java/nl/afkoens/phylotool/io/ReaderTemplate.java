@@ -1,5 +1,6 @@
 package nl.afkoens.phylotool.io;
 
+import nl.afkoens.phylotool.model.InvalidInputException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

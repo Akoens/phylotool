@@ -1,0 +1,196 @@
+# UML diagrams
+
+Three diagrams of phylotool as the code is now. Base package: `nl.afkoens.phylotool`.
+
+## Components
+
+Each node is a package and each arrow is a dependency, taken from the import statements.
+
+```mermaid
+flowchart TD
+  cli --> pipeline
+  cli --> align
+  cli --> msa
+  cli --> distance
+  cli --> tree
+  cli --> io
+  cli --> model
+  pipeline --> msa
+  pipeline --> distance
+  pipeline --> tree
+  pipeline --> model
+  msa --> align
+  msa --> tree
+  msa --> model
+  align --> model
+  distance --> model
+  tree --> model
+  io --> model
+```
+
+## Classes
+
+The data records, the three Strategy interfaces with their implementation and their user, the Template Method readers, and the classes that run the stages.
+
+```mermaid
+classDiagram
+  class Sequence {
+    <<record>>
+    +id String
+    +residues String
+  }
+  class Alphabet {
+    <<record>>
+    +DNA Alphabet$
+    +contains(char c) boolean
+    +isAmbiguous(char c) boolean
+  }
+  class Alignment {
+    <<record>>
+    +ids List~String~
+    +rows List~String~
+    +length() int
+  }
+  class DistanceMatrix {
+    <<record>>
+    +ids List~String~
+    +d double[][]
+  }
+  class Tree {
+    <<record>>
+    +leaf(String name) Tree$
+    +join(List~Tree~ children) Tree$
+    +withLength(double length) Tree
+    +toNewick() String
+  }
+
+  class ScoringMatrix {
+    <<interface>>
+    +score(char a, char b) double
+  }
+  class MatchMismatch {
+    <<record>>
+    +dnaDefault() MatchMismatch$
+    +score(char a, char b) double
+  }
+  class GapPenalty {
+    <<interface>>
+    +open() double
+    +extend() double
+  }
+  class LinearGap {
+    <<record>>
+    +dnaDefault() LinearGap$
+    +open() double
+    +extend() double
+  }
+  class NeedlemanWunsch {
+    +dnaDefaults() NeedlemanWunsch$
+    +align(String a, String b) Result
+    +align(List~String~ a, List~String~ b) Result
+  }
+  ScoringMatrix <|.. MatchMismatch
+  GapPenalty <|.. LinearGap
+  NeedlemanWunsch --> ScoringMatrix
+  NeedlemanWunsch --> GapPenalty
+  MatchMismatch --> Alphabet
+
+  class DistanceModel {
+    <<interface>>
+    +distance(double p) double
+  }
+  class JukesCantor {
+    +distance(double p) double
+  }
+  class DistanceCalculator {
+    +compute(Alignment aln, double maxGapFraction) DistanceMatrix
+  }
+  DistanceModel <|.. JukesCantor
+  DistanceCalculator --> DistanceModel
+  DistanceCalculator ..> Alignment
+  DistanceCalculator ..> DistanceMatrix
+
+  class ReaderTemplate {
+    <<abstract>>
+    +read(Path path) T
+    #parse(String raw) T*
+    #validate(T parsed) T*
+  }
+  class FastaReader {
+    #parse(String raw) List~Sequence~
+    #validate(List~Sequence~ parsed) List~Sequence~
+  }
+  class AlignedFastaReader {
+    #parse(String raw) Alignment
+    #validate(Alignment parsed) Alignment
+  }
+  class PhylipReader {
+    #parse(String raw) DistanceMatrix
+    #validate(DistanceMatrix m) DistanceMatrix
+  }
+  ReaderTemplate <|-- FastaReader
+  ReaderTemplate <|-- AlignedFastaReader
+  ReaderTemplate <|-- PhylipReader
+  FastaReader ..> Sequence
+  AlignedFastaReader ..> Alignment
+  PhylipReader ..> DistanceMatrix
+
+  class ProgressiveAligner {
+    +align(List~Sequence~ seqs) Alignment
+  }
+  class Upgma {
+    +build(DistanceMatrix m) Tree$
+  }
+  class NeighborJoining {
+    +build(DistanceMatrix m) Tree$
+  }
+  class Pipeline {
+    +run(List~Sequence~ sequences, double maxGapFraction) Result
+  }
+  ProgressiveAligner --> NeedlemanWunsch
+  ProgressiveAligner ..> Upgma
+  ProgressiveAligner ..> Sequence
+  ProgressiveAligner ..> Alignment
+  Upgma ..> Tree
+  NeighborJoining ..> Tree
+  Pipeline --> ProgressiveAligner
+  Pipeline --> DistanceCalculator
+  Pipeline ..> NeighborJoining
+```
+
+## Sequence of `phylotool run`
+
+The calls from the `run` subcommand to the Newick output, in the order `RunCommand` and `Pipeline` make them.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant RunCommand
+  participant FastaReader
+  participant Pipeline
+  participant ProgressiveAligner
+  participant DistanceCalculator
+  participant NeighborJoining
+  participant OutputOption
+
+  User->>RunCommand: phylotool run input.fasta
+  RunCommand->>RunCommand: check --max-gap-fraction is 0 to 1
+  RunCommand->>FastaReader: read(input)
+  FastaReader-->>RunCommand: List of Sequence
+  RunCommand->>Pipeline: run(sequences, maxGapFraction)
+  Pipeline->>Pipeline: check at least 2 sequences
+  Pipeline->>ProgressiveAligner: align(sequences)
+  Note right of ProgressiveAligner: pairwise NeedlemanWunsch,<br/>UPGMA guide tree,<br/>profile against profile merge
+  ProgressiveAligner-->>Pipeline: Alignment
+  Pipeline->>DistanceCalculator: compute(alignment, maxGapFraction)
+  Note right of DistanceCalculator: JukesCantor.distance(p)<br/>for every pair
+  DistanceCalculator-->>Pipeline: DistanceMatrix
+  Pipeline->>NeighborJoining: build(distances)
+  NeighborJoining-->>Pipeline: Tree
+  Pipeline-->>RunCommand: Result(alignment, distances, tree)
+  opt --alignment-out or --matrix-out given
+    RunCommand->>RunCommand: write Writers.fasta / Writers.phylip to file
+  end
+  RunCommand->>OutputOption: write(tree.toNewick())
+  OutputOption-->>User: Newick on stdout or in the -o file
+```

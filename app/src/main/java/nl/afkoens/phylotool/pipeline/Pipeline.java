@@ -3,9 +3,9 @@ package nl.afkoens.phylotool.pipeline;
 import java.util.List;
 
 import nl.afkoens.phylotool.distance.DistanceCalculator;
-import nl.afkoens.phylotool.io.InvalidInputException;
 import nl.afkoens.phylotool.model.Alignment;
 import nl.afkoens.phylotool.model.DistanceMatrix;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import nl.afkoens.phylotool.model.Tree;
 import nl.afkoens.phylotool.msa.ProgressiveAligner;

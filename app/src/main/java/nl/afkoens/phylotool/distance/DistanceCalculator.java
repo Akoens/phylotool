@@ -3,10 +3,10 @@ package nl.afkoens.phylotool.distance;
 import java.util.ArrayList;
 import java.util.List;
 
-import nl.afkoens.phylotool.io.InvalidInputException;
 import nl.afkoens.phylotool.model.Alignment;
 import nl.afkoens.phylotool.model.Alphabet;
 import nl.afkoens.phylotool.model.DistanceMatrix;
+import nl.afkoens.phylotool.model.InvalidInputException;
 
 /** Pairwise distances from an alignment, with pairwise deletion of gaps and ambiguity codes. */
 public class DistanceCalculator {

@@ -218,18 +218,25 @@ distantly related genes where DNA is too diverged.
 
 ### 3.2 Components
 
-1. Cli: one picoCLI subcommand class per component below (`align`, `msa`,
-   `distance`, `tree`, `bootstrap`, `run`), plus the top-level command.
-2. IO: FASTA/PHYLIP/Newick reading and writing, `Alphabet`, `Sequence`.
-3. Align: pairwise alignment, `ScoringMatrix`, gap models.
-4. MSA: guide tree and progressive alignment.
-5. Distance: distance models and the gap-column filter.
-6. Tree: UPGMA, neighbour joining, Newick output.
-7. Bootstrap: column resampling and split counting.
-8. Pipeline: runs the stages in order.
+1. Cli: one picoCLI subcommand class per stage (`align`, `msa`, `distance`,
+   `tree`, `bootstrap`, `run`), plus the top-level command.
+2. Model: the immutable data types every component shares: `Sequence`,
+   `Alphabet`, `Alignment`, `DistanceMatrix`, `Tree` (which writes Newick), and
+   `InvalidInputException` for bad input data.
+3. IO: reading FASTA, aligned FASTA and PHYLIP files; writing aligned FASTA
+   and PHYLIP.
+4. Align: pairwise alignment, `ScoringMatrix`, gap models.
+5. MSA: guide tree and progressive alignment.
+6. Distance: distance models and the gap-column filter.
+7. Tree: UPGMA and neighbour joining.
+8. Bootstrap: column resampling and split counting.
+9. Pipeline: runs the stages in order.
 
-Dependencies point one way: Cli depends on Pipeline, Pipeline on the
-components, MSA on Align and Tree, and everything on IO's data types.
+Dependencies point one way. Cli depends on IO and on the component each
+subcommand runs: `run` goes through Pipeline, and the stage subcommands call
+their own component directly. Pipeline depends on MSA, Distance and Tree. MSA
+depends on Align and Tree. Every component depends on Model, and Model depends
+on nothing.
 
 Data flow: FASTA file, then `List<Sequence>`, then `Alignment`, then
 `DistanceMatrix`, then `Tree`, then Newick text.
@@ -240,7 +247,7 @@ Architectural decisions are kept here as they are made.
 
 **ADR-1: DNA first, protein later, scoring matrix from the start.**
 Decision: the MVP supports DNA only. Alignment is scored through a
-`ScoringMatrix` over an `Alphabet` abstraction in IO. Consequence: protein
+`ScoringMatrix` over an `Alphabet` abstraction in Model. Consequence: protein
 (story 11) adds an alphabet, a matrix and a distance model, and does not change
 the Align algorithms.
 
@@ -264,8 +271,8 @@ distances (story 11) are new implementations.
 
 ### 3.4 UML
 
-Find the diagrams as a Mermaid file inside `docs/`, since GitHub renders
-them and they stay in version control.
+Find the diagrams as a Mermaid file in [docs/uml.md](uml.md), since GitHub
+renders them and they stay in version control.
 
 ## 4. Detailed design
 

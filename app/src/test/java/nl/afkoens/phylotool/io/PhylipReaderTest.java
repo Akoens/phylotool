@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import nl.afkoens.phylotool.model.DistanceMatrix;
+import nl.afkoens.phylotool.model.InvalidInputException;
 
 class PhylipReaderTest {
 

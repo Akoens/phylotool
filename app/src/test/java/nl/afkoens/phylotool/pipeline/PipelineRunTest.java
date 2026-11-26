@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.distance.DistanceCalculator;
 import nl.afkoens.phylotool.distance.JukesCantor;
-import nl.afkoens.phylotool.io.InvalidInputException;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import nl.afkoens.phylotool.msa.ProgressiveAligner;
 

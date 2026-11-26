@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import nl.afkoens.phylotool.model.Alignment;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 
 /** Reads what Writers.fasta writes: FASTA records of equal length in which '-' is a gap. */

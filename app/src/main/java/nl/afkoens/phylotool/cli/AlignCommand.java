@@ -8,9 +8,9 @@ import java.util.concurrent.Callable;
 
 import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.io.FastaReader;
-import nl.afkoens.phylotool.io.InvalidInputException;
 import nl.afkoens.phylotool.io.Writers;
 import nl.afkoens.phylotool.model.Alignment;
+import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
