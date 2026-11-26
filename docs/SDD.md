@@ -75,10 +75,6 @@ Local alignment, then 11 Protein. Affine gaps improve MSA quality and are
 already described in 4.1, bootstrap is the most visible extra on a tree, local
 alignment does not feed the pipeline, and protein is the largest change.
 
-### 1.5 Timeline
-
-Deadline: 17 November 2026.
-
 ## 2. Requirements
 
 ### 2.1 Functional requirements (user stories)
@@ -306,6 +302,8 @@ specify the penalty values, using the Strategy pattern (ADR-5).
   Robinson-Foulds distance, and against an IQ-TREE tree on the same alignment.
 - **Speed:** time each stage while growing the number and length of sequences,
   and report how runtime grows.
+
+The measured results are in [docs/benchmark.md](benchmark.md).
 
 ## 6. Glossary
 

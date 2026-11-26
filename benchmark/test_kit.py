@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 
+import report
 import rf
 import simulate
 import sp_score
@@ -72,6 +73,27 @@ class SimulateTest(unittest.TestCase):
                 self.assertEqual(seqs[name], row.replace("-", ""), name)
             self.assertEqual(sorted(seqs), sorted(rf.leaves(tree)))
             self.assertTrue(any("-" in row for row in aln.values()), "indel rate 0.5 should leave gaps")
+
+
+class ReportTest(unittest.TestCase):
+
+    @staticmethod
+    def row(seed, sp, sp_mafft=""):
+        return {"dataset": "simulated", "taxa": "10", "length": "500", "seed": str(seed), "status": "ok",
+                "t_msa": "1.0", "t_distance": "0.2", "t_tree": "0.1", "t_run": "1.2",
+                "sp_phylotool": str(sp), "rf_phylotool": "2", "t_mafft": "", "sp_mafft": sp_mafft,
+                "t_iqtree": "", "rf_iqtree": "", "rf_phylotool_vs_iqtree": ""}
+
+    def test_accuracy_is_the_mean_over_seeds(self):
+        table = report.accuracy_table([self.row(1, 0.8), self.row(2, 0.6)])
+        self.assertRegex(table, r"\| 0\.70\d* \|")
+
+    def test_missing_mafft_is_reported_as_not_installed(self):
+        table = report.accuracy_table([self.row(1, 0.8), self.row(2, 0.6)])
+        self.assertIn("not installed", table)
+
+    def test_growth_exponent_of_quadratic_times_is_two(self):
+        self.assertAlmostEqual(2.0, report.growth_exponent([500, 1000, 2000], [1, 4, 16]))
 
 
 if __name__ == "__main__":
