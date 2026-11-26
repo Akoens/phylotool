@@ -122,6 +122,15 @@ class SubcommandTest {
     assertEquals(0, r.code, r.err);
   }
 
+  // --- Local alignment (story 3) ---
+
+  @Test
+  void localAlignmentReportsScoreAndStarts() throws URISyntaxException {
+    Result r = run("align", resource("/fasta/multi.fasta"), "--local");
+    assertEquals(0, r.code, r.err);
+    assertTrue(r.err.contains("score: ") && r.err.contains("start: "), r.err);
+  }
+
   // --- Bootstrap (story 8) ---
 
   @Test

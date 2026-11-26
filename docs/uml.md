@@ -104,6 +104,9 @@ classDiagram
   class Gotoh {
     +align(List~String~ a, List~String~ b) Result
   }
+  class SmithWaterman {
+    +align(String a, String b) Result
+  }
   ScoringMatrix <|.. MatchMismatch
   GapPenalty <|.. LinearGap
   GapPenalty <|.. AffineGap
@@ -113,6 +116,8 @@ classDiagram
   NeedlemanWunsch --> GapPenalty
   Gotoh --> ScoringMatrix
   Gotoh --> GapPenalty
+  SmithWaterman --> ScoringMatrix
+  SmithWaterman --> GapPenalty
   MatchMismatch --> Alphabet
 
   class DistanceModel {
