@@ -10,7 +10,7 @@ This document looks back at the finished tool. It reads the benchmark results in
 - **The improvements with the best return** (section 3):
   - Do first: free end gaps, a faster guide tree from k-mer counts, and a model of rate differences between sites.
   - Next: a refinement pass after the progressive alignment.
-- **The code is lean.** The audit found about 70 lines that could go, none of them in the algorithms.
+- **The code is lean.** A simplification audit found eight small cuts, none in the algorithms; seven were applied (net 49 lines fewer) without changing any output.
 
 ## 1. Where the time goes
 
@@ -195,20 +195,20 @@ The conclusions above rest on these measurements, so their limits carry over:
 
 ## 6. Simplification audit
 
-A whole-repository audit for over-engineering looked for code that could be removed or merged without changing what the tool does. It only looks at complexity, not at bugs or speed. The result: the code is already lean, and the possible cuts are small and away from the algorithms.
+A whole-repository audit for over-engineering looked for code that could be removed or merged without changing what the tool does. It only looks at complexity, not at bugs or speed. The result: the code is already lean, and the possible cuts are small and away from the algorithms. Seven of the eight were applied after this analysis; the last column says what happened.
 
-| # | finding | kind | about |
+| # | finding | kind | outcome |
 |---|---|---|---|
-| 1 | The alignment column scores keep two lists of "column against a gap" costs that always equal the gap cost times the share of residues, which is already stored | duplicate work | 12 lines |
-| 2 | The aligned-FASTA reader repeats the alphabet handling of the plain FASTA reader and converts its data back and forth once | repeated code | 15 lines |
-| 3 | Two benchmark helpers (SP score and RF distance) still carry their own command-line entry points, which nothing uses or documents | unused feature | 20 lines |
-| 4 | The BAliBASE part of the benchmark repeats the MAFFT step of the real-data part | repeated code | 8 lines |
-| 5 | An old results file from an early test run (`benchmark/small.csv`) is still in the repository | leftover file | 1 file |
-| 6 | The alphabet keeps a name that is never read, and stores its wildcard apart from the other ambiguity codes | unused data | 3 lines |
-| 7 | Two shortcut constructors for DNA defaults are only used by the tests | test-only code in the tool | 8 lines |
-| 8 | The bootstrap command rebuilds the "distances, then tree" step that the pipeline already has | repeated code | 3 lines |
+| 1 | The alignment column scores keep two lists of "column against a gap" costs that always equal the gap cost times the share of residues, which is already stored | duplicate work | applied: the aligner now computes that cost from the stored share |
+| 2 | The aligned-FASTA reader repeats the alphabet handling of the plain FASTA reader and converts its data back and forth once | repeated code | applied: it hands the alphabet checks to a FASTA reader that also allows gaps; the one conversion stays, so it still fits the reader template (ADR-6) |
+| 3 | Two benchmark helpers (SP score and RF distance) still carry their own command-line entry points, which nothing uses or documents | unused feature | applied: removed |
+| 4 | The BAliBASE part of the benchmark repeats the MAFFT step of the real-data part | repeated code | applied: one shared step |
+| 5 | An old results file from an early test run (`benchmark/small.csv`) is still in the repository | leftover file | applied: removed |
+| 6 | The alphabet keeps a name that is never read, and stores its wildcard apart from the other ambiguity codes | unused data | applied: the wildcard is now one of the ambiguity codes |
+| 7 | Two shortcut constructors for DNA defaults are only used by the tests | test-only code in the tool | applied: the tests build the aligner themselves |
+| 8 | The bootstrap command rebuilds the "distances, then tree" step that the pipeline already has | repeated code | not applied, see below |
 
-In total about 70 lines could go, and no dependency. Two cuts need care: number 1 can change the last digit of a score through rounding, which the golden test would catch, and number 8 changes which package owns that step.
+Together the seven fixes removed 49 lines and no dependency. Every output stayed the same: the golden test passed, and a run on all four real datasets (alignments, trees, distances, bootstrap and local alignment) was compared byte for byte before and after. Number 8 was left as it is: moving the step into the pipeline would make the `bootstrap` subcommand depend on the pipeline, which breaks the rule that each stage subcommand calls only its own stage (SDD section 3.2), and it would not make the code shorter.
 
 Some things look like over-engineering but stay on purpose:
 

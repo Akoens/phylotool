@@ -11,8 +11,7 @@ import nl.afkoens.phylotool.model.Sequence;
 /** Reads what Writers.fasta writes: FASTA records of equal length in which '-' is a gap. */
 public class AlignedFastaReader extends ReaderTemplate<Alignment> {
 
-  private final Alphabet requested;
-  private Alphabet used;
+  private final FastaReader rows; // checks the rows against the alphabet, with '-' allowed as a gap
 
   /** Reads DNA. */
   public AlignedFastaReader() {
@@ -21,12 +20,12 @@ public class AlignedFastaReader extends ReaderTemplate<Alignment> {
 
   /** @param alphabet the alphabet to check against, or null to detect it from the rows */
   public AlignedFastaReader(Alphabet alphabet) {
-    this.requested = alphabet;
+    this.rows = new FastaReader(alphabet, "-");
   }
 
   /** The alphabet the last read used: the requested one, or the detected one. */
   public Alphabet alphabet() {
-    return used;
+    return rows.alphabet();
   }
 
   @Override
@@ -45,8 +44,7 @@ public class AlignedFastaReader extends ReaderTemplate<Alignment> {
     List<Sequence> records = new ArrayList<>();
     for (int i = 0; i < parsed.ids().size(); i++)
       records.add(new Sequence(parsed.ids().get(i), parsed.rows().get(i)));
-    used = requested != null ? requested : Alphabet.detect(records);
-    return toAlignment(FastaReader.checkAlphabet(records, used, "-"));
+    return toAlignment(rows.validate(records));
   }
 
   private static Alignment toAlignment(List<Sequence> records) {

@@ -8,7 +8,7 @@ import nl.afkoens.phylotool.model.Alphabet;
 
 class SmithWatermanTest {
 
-  private static final SmithWaterman DNA = new SmithWaterman(MatchMismatch.dnaDefault(), LinearGap.dnaDefault());
+  private static final SmithWaterman DNA = new SmithWaterman(MatchMismatch.dnaDefault(), new LinearGap(-2));
 
   // Wikipedia Smith-Waterman example: match 3, mismatch -3, gap -2.
   @Test

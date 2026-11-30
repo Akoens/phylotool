@@ -9,7 +9,8 @@ class ColumnScoresTest {
 
   @Test
   void nonAsciiSymbolIsRejected() {
-    var e = assertThrows(IllegalArgumentException.class, () -> NeedlemanWunsch.dnaDefaults().align("ACG", "AÉG"));
+    var nw = new NeedlemanWunsch(MatchMismatch.dnaDefault(), new LinearGap(-2));
+    var e = assertThrows(IllegalArgumentException.class, () -> nw.align("ACG", "AÉG"));
     assertTrue(e.getMessage().contains("ASCII"), e.getMessage());
   }
 }

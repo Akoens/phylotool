@@ -66,6 +66,19 @@ def iqtree_binary():
     return next((b for b in ("iqtree2", "iqtree3", "iqtree") if shutil.which(b)), None)
 
 
+def run_mafft(seqs, work, row, reference=None):
+    """Times MAFFT on seqs into row; with a reference alignment ({id: row}) also its SP score."""
+    if not shutil.which("mafft"):
+        return
+    mafft_aln = os.path.join(work, "mafft.aln.fasta")
+    with open(mafft_aln, "w") as out:
+        code, seconds = timed(["mafft", "--auto", "--quiet", seqs], stdout=out)
+    if code == 0:
+        row["t_mafft"] = f"{seconds:.3f}"
+        if reference:
+            row["sp_mafft"] = f"{sp_score.sp_score(reference, sp_score.read_fasta(mafft_aln)):.4f}"
+
+
 def bench(phylotool, seqs, work, row, truth_aln=None, truth_tree=None):
     """Fills row for one dataset. Files go to work; the truth arguments are paths or None."""
     aln, phy, nwk = (os.path.join(work, n) for n in ("phylotool.aln.fasta", "phylotool.phy", "phylotool.nwk"))
@@ -88,14 +101,7 @@ def bench(phylotool, seqs, work, row, truth_aln=None, truth_tree=None):
     if has_tree and truth_tree:
         row["rf_phylotool"] = rf.rf(read_tree(truth_tree), read_tree(nwk))[0]
 
-    if shutil.which("mafft"):
-        mafft_aln = os.path.join(work, "mafft.aln.fasta")
-        with open(mafft_aln, "w") as out:
-            code, seconds = timed(["mafft", "--auto", "--quiet", seqs], stdout=out)
-        if code == 0:
-            row["t_mafft"] = f"{seconds:.3f}"
-            if truth_aln:
-                row["sp_mafft"] = f"{sp_score.sp_score(sp_score.read_fasta(truth_aln), sp_score.read_fasta(mafft_aln)):.4f}"
+    run_mafft(seqs, work, row, sp_score.read_fasta(truth_aln) if truth_aln else None)
 
     iqtree = iqtree_binary()
     if iqtree and row.get("t_msa"):
@@ -139,13 +145,7 @@ def bench_balibase(phylotool, name, tfa, msf, work):
     row["status"] = "ok"
     row["t_msa"] = f"{seconds:.3f}"
     row["sp_phylotool"] = f"{sp_score.sp_score(reference, sp_score.read_fasta(aln)):.4f}"
-    if shutil.which("mafft"):
-        mafft_aln = os.path.join(work, "mafft.aln.fasta")
-        with open(mafft_aln, "w") as out:
-            code, seconds = timed(["mafft", "--auto", "--quiet", tfa], stdout=out)
-        if code == 0:
-            row["t_mafft"] = f"{seconds:.3f}"
-            row["sp_mafft"] = f"{sp_score.sp_score(reference, sp_score.read_fasta(mafft_aln)):.4f}"
+    run_mafft(tfa, work, row, reference)
     return row
 
 

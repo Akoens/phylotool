@@ -6,11 +6,6 @@ public record LinearGap(double perPosition) implements GapPenalty {
     if (perPosition > 0) throw new IllegalArgumentException("gap penalty must be 0 or lower, got " + perPosition);
   }
 
-  /** -2 per gap position, the DNA default of story 2. */
-  public static LinearGap dnaDefault() {
-    return new LinearGap(-2);
-  }
-
   @Override
   public double open() {
     return perPosition;

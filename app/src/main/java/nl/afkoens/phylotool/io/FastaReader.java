@@ -16,6 +16,7 @@ import nl.afkoens.phylotool.model.Sequence;
 public class FastaReader extends ReaderTemplate<List<Sequence>> {
 
   private final Alphabet requested;
+  private final String extra; // characters allowed besides the alphabet, such as '-' in aligned rows
   private Alphabet used;
 
   /** Reads DNA. */
@@ -25,7 +26,13 @@ public class FastaReader extends ReaderTemplate<List<Sequence>> {
 
   /** @param alphabet the alphabet to check against, or null to detect it from the records */
   public FastaReader(Alphabet alphabet) {
+    this(alphabet, "");
+  }
+
+  /** For {@link AlignedFastaReader}: also allows the characters in extra. */
+  FastaReader(Alphabet alphabet, String extra) {
     this.requested = alphabet;
+    this.extra = extra;
   }
 
   /** The alphabet the last read used: the requested one, or the detected one. */
@@ -41,7 +48,7 @@ public class FastaReader extends ReaderTemplate<List<Sequence>> {
   @Override
   protected List<Sequence> validate(List<Sequence> parsed) {
     used = requested != null ? requested : Alphabet.detect(parsed);
-    return checkAlphabet(parsed, used, "");
+    return checkAlphabet(parsed, used, extra);
   }
 
   /** Record structure shared with AlignedFastaReader: unique ids, uppercase residues, no empty record. */
@@ -75,10 +82,10 @@ public class FastaReader extends ReaderTemplate<List<Sequence>> {
   }
 
   /**
-   * Alphabet and the T/U rule shared with AlignedFastaReader. Allowed are the alphabet and the
-   * characters in extra; for DNA also U, and the records come back with U as T.
+   * The alphabet and the T/U rule; AlignedFastaReader gets them through validate. Allowed are the
+   * alphabet and the characters in extra; for DNA also U, and the records come back with U as T.
    */
-  static List<Sequence> checkAlphabet(List<Sequence> seqs, Alphabet alphabet, String extra) {
+  private static List<Sequence> checkAlphabet(List<Sequence> seqs, Alphabet alphabet, String extra) {
     boolean dna = alphabet == Alphabet.DNA;
     if (dna) extra += "U";
     boolean anyT = false, anyU = false;

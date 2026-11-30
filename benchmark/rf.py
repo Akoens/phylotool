@@ -4,10 +4,7 @@
 A split is the set of leaves on the side of an internal edge that lacks the alphabetically
 smallest leaf. Splits with one leaf on a side are left out. rf is the number of splits found in
 one tree only, max is 2 * (n - 3).
-
-Usage: python3 benchmark/rf.py A.nwk B.nwk   prints rf=<int> max=<int>
 """
-import sys
 
 
 def parse_newick(text):
@@ -110,17 +107,3 @@ def rf(a, b):
         raise ValueError("trees have different leaves")
     return len(splits(a) ^ splits(b)), 2 * (len(names) - 3)
 
-
-def main(argv):
-    if len(argv) != 3:
-        sys.exit("usage: rf.py A.nwk B.nwk")
-    trees = []
-    for path in argv[1:]:
-        with open(path) as f:
-            trees.append(parse_newick(f.read()))
-    d, most = rf(*trees)
-    print(f"rf={d} max={most}")
-
-
-if __name__ == "__main__":
-    main(sys.argv)

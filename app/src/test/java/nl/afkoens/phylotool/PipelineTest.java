@@ -41,7 +41,7 @@ class PipelineTest {
     List<Sequence> seqs = List.of(
         new Sequence("a", "ACGTACGTAC"), new Sequence("b", "ACGTCGTAC"),
         new Sequence("c", "ACGACGTTAC"), new Sequence("d", "TCGTACGTAC"));
-    Alignment aln = new ProgressiveAligner(NeedlemanWunsch.dnaDefaults()).align(seqs);
+    Alignment aln = new ProgressiveAligner(new NeedlemanWunsch(MatchMismatch.dnaDefault(), new LinearGap(-2))).align(seqs);
     assertEquals(List.of("a", "b", "c", "d"), aln.ids());
     for (int i = 0; i < seqs.size(); i++)
       assertEquals(seqs.get(i).residues(), aln.rows().get(i).replace("-", ""));

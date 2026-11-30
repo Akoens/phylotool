@@ -2,10 +2,7 @@
 """Sum-of-pairs score: the fraction of residue pairs aligned in TRUE that TEST also aligns.
 
 Rows match by id (first word of the header). Case is ignored, because MAFFT writes lowercase.
-
-Usage: python3 benchmark/sp_score.py TRUE.fasta TEST.fasta
 """
-import sys
 from collections import Counter
 
 
@@ -74,12 +71,3 @@ def sp_score(true_rows, test_rows):
         matched += sum(v * (v - 1) // 2 for v in landed.values())
     return matched / total if total else 1.0
 
-
-def main(argv):
-    if len(argv) != 3:
-        sys.exit("usage: sp_score.py TRUE.fasta TEST.fasta")
-    print(f"{sp_score(read_fasta(argv[1]), read_fasta(argv[2])):.4f}")
-
-
-if __name__ == "__main__":
-    main(sys.argv)

@@ -93,7 +93,6 @@ classDiagram
   }
   class LinearGap {
     <<record>>
-    +dnaDefault() LinearGap$
     +open() double
     +extend() double
   }
@@ -109,7 +108,6 @@ classDiagram
     +of(ScoringMatrix s, GapPenalty g) ProfileAligner$
   }
   class NeedlemanWunsch {
-    +dnaDefaults() NeedlemanWunsch$
     +align(List~String~ a, List~String~ b) Result
   }
   class Gotoh {
@@ -119,8 +117,6 @@ classDiagram
     +align(String a, String b) Result
   }
   class ColumnScores {
-    ~gapA double[]
-    ~gapB double[]
     ~residuesA double[]
     ~residuesB double[]
     ~pair(int i, int j) double

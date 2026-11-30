@@ -19,7 +19,8 @@ import java.util.List;
  *                 F(i,j-1)   + gapB(j) )   left: a new gap column against column j
  * </pre>
  *
- * <p>{@link ColumnScores} supplies pair, gapA and gapB. Ties resolve as diagonal, then up, then
+ * <p>{@link ColumnScores} supplies pair; gapA(i) is the gap penalty times the fraction of rows of a
+ * with a residue in column i, and gapB(j) the same for b. Ties resolve as diagonal, then up, then
  * left, so the output is deterministic. Cost: O(n·m) time for profiles of n and m columns (times
  * the number of distinct symbols per column), O(m) memory for scores and O(n·m) bytes for the
  * traceback.
@@ -39,11 +40,6 @@ public class NeedlemanWunsch implements ProfileAligner {
     this.gap = gap;
   }
 
-  /** Match +2, mismatch -1, gap -2: the DNA defaults of story 2. */
-  public static NeedlemanWunsch dnaDefaults() {
-    return new NeedlemanWunsch(MatchMismatch.dnaDefault(), LinearGap.dnaDefault());
-  }
-
   @Override
   public Result align(List<String> a, List<String> b) {
     int n = a.get(0).length(), m = b.get(0).length();
@@ -55,18 +51,18 @@ public class NeedlemanWunsch implements ProfileAligner {
     byte[][] from = new byte[n + 1][m + 1]; // 0 diagonal, 1 up (gap in b), 2 left (gap in a)
     // First row F(0,j): only gaps against b, so every step comes from the left.
     for (int j = 1; j <= m; j++) {
-      prev[j] = prev[j - 1] + col.gapB[j - 1];
+      prev[j] = prev[j - 1] + gap.extend() * col.residuesB[j - 1];
       from[0][j] = 2;
     }
     for (int i = 1; i <= n; i++) {
-      double gapA = col.gapA[i - 1]; // the same for the whole row, so read it once
+      double gapA = gap.extend() * col.residuesA[i - 1]; // the same for the whole row, so read it once
       // First column F(i,0): only a against gaps, so the step comes from above.
       cur[0] = prev[0] + gapA;
       from[i][0] = 1;
       for (int j = 1; j <= m; j++) {
         double diag = prev[j - 1] + col.pair(i - 1, j - 1);
         double up = prev[j] + gapA;
-        double left = cur[j - 1] + col.gapB[j - 1];
+        double left = cur[j - 1] + gap.extend() * col.residuesB[j - 1];
         // ties: diagonal, then up, then left
         if (diag >= up && diag >= left) { cur[j] = diag; from[i][j] = 0; }
         else if (up >= left) { cur[j] = up; from[i][j] = 1; }

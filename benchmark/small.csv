@@ -1,6 +1,0 @@
-dataset,taxa,length,seed,status,t_msa,t_distance,t_tree,t_run,sp_phylotool,rf_phylotool,t_mafft,sp_mafft,t_iqtree,rf_iqtree,rf_phylotool_vs_iqtree
-simulated,5,200,1,ok,0.663,0.273,0.261,0.370,1.0000,0,0.142,0.9910,0.036,0,0
-simulated,5,500,1,ok,0.487,0.157,0.157,0.557,0.9976,0,0.152,1.0000,0.036,0,0
-simulated,10,200,1,ok,0.505,0.151,0.132,0.507,0.9960,4,0.148,0.9980,0.087,4,0
-simulated,10,500,1,ok,1.065,0.141,0.141,1.066,0.9955,0,0.233,0.9981,0.123,0,0
-bacteria_16s,23,1552,,ok,29.664,0.176,0.139,29.811,,,5.482,,1.622,,10

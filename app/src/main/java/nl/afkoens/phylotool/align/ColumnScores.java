@@ -28,11 +28,10 @@ final class ColumnScores {
   private final double pairs; // rowsA × rowsB, the number of row pairs to average over
   private final double[][] weightA; // [column of a][symbol]: score against one row holding that symbol
   private final int[][] symB, cntB; // per column of b: the symbols present and how often
-  /** Column i of a against a column of gaps. */
-  final double[] gapA;
-  /** A column of gaps against column j of b. */
-  final double[] gapB;
-  /** The fraction of rows of a that hold a residue in column i. */
+  /**
+   * The fraction of rows of a that hold a residue in column i. Column i against a column of gaps
+   * scores the gap cost times this fraction: the residues pay, gap against gap is free.
+   */
   final double[] residuesA;
   /** The fraction of rows of b that hold a residue in column j. */
   final double[] residuesB;
@@ -72,35 +71,27 @@ final class ColumnScores {
     // Profile a: per column, the weight of each symbol of b against all rows of that column.
     pairs = (double) a.size() * b.size();
     weightA = new double[n][k];
-    gapA = new double[n];
     residuesA = new double[n];
     for (int i = 0; i < n; i++) {
       for (int x = 0; x < k; x++)
         if (ca[i][x] != 0)
           for (int y = 0; y < k; y++) weightA[i][y] += ca[i][x] * s[x][y];
-      // Against a full gap column every row of b is '-', so the weight of symbol 0 is all we need.
-      // Divided out, this is gapCost times the fraction of rows of a that hold a residue.
-      gapA[i] = weightA[i][0] * b.size() / pairs;
       residuesA[i] = (double) (a.size() - ca[i][0]) / a.size();
     }
     // Profile b: per column, only the symbols that occur and their counts, so pair() skips zeros.
     symB = new int[m][];
     cntB = new int[m][];
-    gapB = new double[m];
     residuesB = new double[m];
     for (int j = 0; j < m; j++) {
       int present = 0;
       for (int y = 0; y < k; y++) if (cb[j][y] != 0) present++;
       symB[j] = new int[present];
       cntB[j] = new int[present];
-      double sum = 0;
       for (int y = 0, p = 0; y < k; y++)
         if (cb[j][y] != 0) {
           symB[j][p] = y;
           cntB[j][p++] = cb[j][y];
-          sum += cb[j][y] * s[0][y]; // this symbol against a gap, once per row that holds it
         }
-      gapB[j] = sum * a.size() / pairs;
       residuesB[j] = (double) (b.size() - cb[j][0]) / b.size();
     }
   }

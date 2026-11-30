@@ -8,6 +8,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import nl.afkoens.phylotool.align.MatchMismatch;
+import nl.afkoens.phylotool.align.LinearGap;
 import nl.afkoens.phylotool.align.NeedlemanWunsch;
 import nl.afkoens.phylotool.distance.DistanceCalculator;
 import nl.afkoens.phylotool.distance.JukesCantor;
@@ -18,7 +20,7 @@ import nl.afkoens.phylotool.msa.ProgressiveAligner;
 class PipelineRunTest {
 
   private static Pipeline pipeline() {
-    return new Pipeline(new ProgressiveAligner(NeedlemanWunsch.dnaDefaults()),
+    return new Pipeline(new ProgressiveAligner(new NeedlemanWunsch(MatchMismatch.dnaDefault(), new LinearGap(-2))),
         new DistanceCalculator(new JukesCantor()));
   }
 
