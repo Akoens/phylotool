@@ -238,8 +238,8 @@ One package per component, under `nl.afkoens.phylotool`:
 
 1. `cli`: `App` (the top-level command), one subcommand class per stage
    (`AlignCommand`, `MsaCommand`, `DistanceCommand`, `TreeCommand`,
-   `BootstrapCommand`, `RunCommand`), and the shared options `OutputOption`
-   and `GapOptions`.
+   `BootstrapCommand`, `RunCommand`), and the shared options `OutputOption`,
+   `GapOptions` and `MaxGapFractionOption`.
 2. `model`: the immutable data types every component shares: `Sequence`,
    `Alphabet`, `Alignment`, `DistanceMatrix`, `Tree` (which writes Newick),
    and `InvalidInputException` for bad input data.
@@ -366,6 +366,9 @@ The aligners keep only two rows of scores and one traceback byte per cell.
 The pairwise alignments that feed the guide tree run in parallel; each pair
 writes only its own two cells of the distance matrix.
 
+Profile symbols must be ASCII; the readers guarantee this, and the aligners
+reject anything else.
+
 ### 4.2 Command line contract
 
 Every subcommand takes one input file and writes its result to stdout, or to
@@ -398,7 +401,8 @@ differ from `run` in the 6th decimal; the topology is the same.
 - Tests are derived from the acceptance criteria and written before the
   implementation (ADR-3). The JUnit test classes under `app/src/test/java`:
   `FastaReaderTest`, `AlignedFastaReaderTest` and `PhylipReaderTest` (IO);
-  `ScoringTest`, `GotohTest` and `SmithWatermanTest` (Align); `DistanceTest`;
+  `ScoringTest`, `GotohTest`, `SmithWatermanTest` and `ColumnScoresTest`
+  (Align); `DistanceTest`;
   `BootstrapTest`; `PipelineTest` and `PipelineRunTest` (the stages and
   Pipeline); `SubcommandTest` (every subcommand, options and exit codes);
   `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set).

@@ -30,16 +30,13 @@ class BootstrapCommand implements Callable<Integer> {
   int replicates;
   @Option(names = "--seed", defaultValue = "1", description = "seed for the column resampling (default: ${DEFAULT-VALUE})")
   long seed;
-  @Option(names = "--max-gap-fraction", defaultValue = "1.0",
-      description = "drop alignment columns with a larger gap fraction (default: ${DEFAULT-VALUE})")
-  double maxGapFraction;
+  @Mixin MaxGapFractionOption gapFraction;
   @Spec CommandSpec spec;
 
   @Override
   public Integer call() throws IOException {
     if (replicates < 1) throw new ParameterException(spec.commandLine(), "--replicates must be at least 1");
-    if (maxGapFraction < 0 || maxGapFraction > 1)
-      throw new ParameterException(spec.commandLine(), "--max-gap-fraction must be between 0 and 1");
+    double maxGapFraction = gapFraction.value();
     Alignment aln = new AlignedFastaReader().read(input);
     output.write(annotate(aln, treeBuilder(maxGapFraction).apply(aln), replicates, seed, maxGapFraction).toNewick());
     return 0;

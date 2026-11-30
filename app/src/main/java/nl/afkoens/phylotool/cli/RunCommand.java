@@ -28,9 +28,7 @@ class RunCommand implements Callable<Integer> {
   @Mixin GapOptions gaps;
   @Option(names = "--alignment-out", description = "also write the aligned FASTA") Path alignmentOut;
   @Option(names = "--matrix-out", description = "also write the distance matrix (PHYLIP)") Path matrixOut;
-  @Option(names = "--max-gap-fraction", defaultValue = "1.0",
-      description = "drop alignment columns with a larger gap fraction (default: ${DEFAULT-VALUE})")
-  double maxGapFraction;
+  @Mixin MaxGapFractionOption gapFraction;
   @Option(names = "--bootstrap", defaultValue = "0",
       description = "bootstrap replicates for support values, 0 for none (default: ${DEFAULT-VALUE})")
   int bootstrap;
@@ -40,8 +38,7 @@ class RunCommand implements Callable<Integer> {
 
   @Override
   public Integer call() throws IOException {
-    if (maxGapFraction < 0 || maxGapFraction > 1)
-      throw new ParameterException(spec.commandLine(), "--max-gap-fraction must be between 0 and 1");
+    double maxGapFraction = gapFraction.value();
     if (bootstrap < 0) throw new ParameterException(spec.commandLine(), "--bootstrap must be 0 or more");
     Pipeline pipeline = new Pipeline(new ProgressiveAligner(gaps.aligner()),
         new DistanceCalculator(new JukesCantor()));

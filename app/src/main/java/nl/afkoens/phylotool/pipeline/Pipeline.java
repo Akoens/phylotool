@@ -5,7 +5,6 @@ import java.util.List;
 import nl.afkoens.phylotool.distance.DistanceCalculator;
 import nl.afkoens.phylotool.model.Alignment;
 import nl.afkoens.phylotool.model.DistanceMatrix;
-import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import nl.afkoens.phylotool.model.Tree;
 import nl.afkoens.phylotool.msa.ProgressiveAligner;
@@ -25,8 +24,7 @@ public class Pipeline {
   }
 
   public Result run(List<Sequence> sequences, double maxGapFraction) {
-    if (sequences.size() < 2) throw new InvalidInputException("need at least 2 sequences");
-    Alignment aln = aligner.align(sequences);
+    Alignment aln = aligner.align(Sequence.requireAtLeastTwo(sequences));
     DistanceMatrix dm = distances.compute(aln, maxGapFraction);
     return new Result(aln, dm, NeighborJoining.build(dm));
   }

@@ -32,17 +32,17 @@ public class NeedlemanWunsch implements ProfileAligner {
     double[] prev = new double[m + 1], cur = new double[m + 1];
     byte[][] from = new byte[n + 1][m + 1]; // 0 diagonal, 1 up (gap in b), 2 left (gap in a)
     for (int j = 1; j <= m; j++) {
-      prev[j] = prev[j - 1] + col.gapB(j - 1);
+      prev[j] = prev[j - 1] + col.gapB[j - 1];
       from[0][j] = 2;
     }
     for (int i = 1; i <= n; i++) {
-      double gapA = col.gapA(i - 1);
+      double gapA = col.gapA[i - 1];
       cur[0] = prev[0] + gapA;
       from[i][0] = 1;
       for (int j = 1; j <= m; j++) {
         double diag = prev[j - 1] + col.pair(i - 1, j - 1);
         double up = prev[j] + gapA;
-        double left = cur[j - 1] + col.gapB(j - 1);
+        double left = cur[j - 1] + col.gapB[j - 1];
         // ties: diagonal, then up, then left
         if (diag >= up && diag >= left) { cur[j] = diag; from[i][j] = 0; }
         else if (up >= left) { cur[j] = up; from[i][j] = 1; }

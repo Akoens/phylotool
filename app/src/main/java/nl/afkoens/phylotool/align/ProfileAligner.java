@@ -7,6 +7,11 @@ public interface ProfileAligner {
 
   record Result(List<String> rows, double score) {}
 
+  /**
+   * Aligns profile a against profile b; the result holds the rows of a, then the rows of b.
+   *
+   * @throws IllegalArgumentException when a row holds a character outside ASCII
+   */
   Result align(List<String> a, List<String> b);
 
   /** Aligns two profiles of one row each. */

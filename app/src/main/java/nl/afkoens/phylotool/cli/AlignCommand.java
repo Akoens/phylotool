@@ -13,7 +13,6 @@ import nl.afkoens.phylotool.align.SmithWaterman;
 import nl.afkoens.phylotool.io.FastaReader;
 import nl.afkoens.phylotool.io.Writers;
 import nl.afkoens.phylotool.model.Alignment;
-import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -35,8 +34,7 @@ class AlignCommand implements Callable<Integer> {
 
   @Override
   public Integer call() throws IOException {
-    List<Sequence> seqs = new FastaReader().read(input);
-    if (seqs.size() < 2) throw new InvalidInputException("need at least 2 sequences");
+    List<Sequence> seqs = Sequence.requireAtLeastTwo(new FastaReader().read(input));
     Sequence a = seqs.get(0), b = seqs.get(1);
     if (local) return local(a, b);
     ProfileAligner.Result r = gaps.aligner().align(a.residues(), b.residues());

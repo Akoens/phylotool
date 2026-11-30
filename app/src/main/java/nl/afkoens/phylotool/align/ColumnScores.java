@@ -9,13 +9,23 @@ import java.util.List;
  * column of gaps. A column pair scores the sum over symbol pairs of countA * countB * pair score,
  * divided once by the number of row pairs. With integer scores every sum is exact, so this equals
  * averaging over all row pairs one by one.
+ *
+ * <p>Only ASCII symbols are supported: the symbol index is a fixed table of 128 entries. The readers
+ * only let ASCII through, and any other character throws IllegalArgumentException.
  */
 final class ColumnScores {
 
   private final double pairs;
   private final double[][] weightA; // [column of a][symbol]: score against one row holding that symbol
   private final int[][] symB, cntB; // per column of b: the symbols present and how often
-  private final double[] gapA, gapB, residuesA, residuesB;
+  /** Column i of a against a column of gaps. */
+  final double[] gapA;
+  /** A column of gaps against column j of b. */
+  final double[] gapB;
+  /** The fraction of rows of a that hold a residue in column i. */
+  final double[] residuesA;
+  /** The fraction of rows of b that hold a residue in column j. */
+  final double[] residuesB;
 
   /** @param gapCost the score of a residue against a gap inside a column pair */
   ColumnScores(ScoringMatrix scoring, double gapCost, List<String> a, List<String> b) {
@@ -23,20 +33,19 @@ final class ColumnScores {
 
     // Index 0 is the gap.
     StringBuilder symbols = new StringBuilder("-");
-    int maxChar = '-';
-    for (List<String> p : List.of(a, b))
-      for (String row : p)
-        for (int c = 0; c < row.length(); c++) maxChar = Math.max(maxChar, row.charAt(c));
-    int[] index = new int[maxChar + 1];
+    int[] index = new int[128];
     Arrays.fill(index, -1);
     index['-'] = 0;
     for (List<String> p : List.of(a, b))
       for (String row : p)
-        for (int c = 0; c < row.length(); c++)
-          if (index[row.charAt(c)] < 0) {
-            index[row.charAt(c)] = symbols.length();
-            symbols.append(row.charAt(c));
+        for (int c = 0; c < row.length(); c++) {
+          char ch = row.charAt(c);
+          if (ch >= 128) throw new IllegalArgumentException("only ASCII symbols are supported, got '" + ch + "'");
+          if (index[ch] < 0) {
+            index[ch] = symbols.length();
+            symbols.append(ch);
           }
+        }
     int k = symbols.length();
     double[][] s = new double[k][k];
     for (int x = 0; x < k; x++)
@@ -95,26 +104,6 @@ final class ColumnScores {
     int[] sym = symB[j], cnt = cntB[j];
     for (int p = 0; p < sym.length; p++) sum += w[sym[p]] * cnt[p];
     return sum / pairs;
-  }
-
-  /** Column i of a against a column of gaps. */
-  double gapA(int i) {
-    return gapA[i];
-  }
-
-  /** A column of gaps against column j of b. */
-  double gapB(int j) {
-    return gapB[j];
-  }
-
-  /** The fraction of rows of a that hold a residue in column i. */
-  double residuesA(int i) {
-    return residuesA[i];
-  }
-
-  /** The fraction of rows of b that hold a residue in column j. */
-  double residuesB(int j) {
-    return residuesB[j];
   }
 
   /**

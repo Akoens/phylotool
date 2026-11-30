@@ -46,14 +46,14 @@ public class Gotoh implements ProfileAligner {
     pm[0] = 0;
     px[0] = py[0] = NONE;
     for (int j = 1; j <= m; j++) {
-      double open = gap.open() * col.residuesB(j - 1), extend = gap.extend() * col.residuesB(j - 1);
+      double open = gap.open() * col.residuesB[j - 1], extend = gap.extend() * col.residuesB[j - 1];
       pm[j] = px[j] = NONE;
       byte s = best(pm[j - 1] + open, px[j - 1] + open, py[j - 1] + extend);
       py[j] = pick(s, pm[j - 1] + open, px[j - 1] + open, py[j - 1] + extend);
       from[0][j] = (byte) (s << 4);
     }
     for (int i = 1; i <= n; i++) {
-      double openA = gap.open() * col.residuesA(i - 1), extendA = gap.extend() * col.residuesA(i - 1);
+      double openA = gap.open() * col.residuesA[i - 1], extendA = gap.extend() * col.residuesA[i - 1];
       cm[0] = cy[0] = NONE;
       byte s0 = best(pm[0] + openA, px[0] + extendA, py[0] + openA);
       cx[0] = pick(s0, pm[0] + openA, px[0] + extendA, py[0] + openA);
@@ -66,7 +66,7 @@ public class Gotoh implements ProfileAligner {
         byte sx = best(xm, xx, xy);
         cx[j] = pick(sx, xm, xx, xy);
 
-        double openB = gap.open() * col.residuesB(j - 1), extendB = gap.extend() * col.residuesB(j - 1);
+        double openB = gap.open() * col.residuesB[j - 1], extendB = gap.extend() * col.residuesB[j - 1];
         double ym = cm[j - 1] + openB, yx = cx[j - 1] + openB, yy = cy[j - 1] + extendB;
         byte sy = best(ym, yx, yy);
         cy[j] = pick(sy, ym, yx, yy);

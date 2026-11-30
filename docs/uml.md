@@ -40,6 +40,7 @@ classDiagram
     <<record>>
     +id String
     +residues String
+    +requireAtLeastTwo(List~Sequence~ seqs)$ List~Sequence~
   }
   class Alphabet {
     <<record>>
@@ -202,6 +203,7 @@ The calls from the `run` subcommand to the Newick output, in the order `RunComma
 sequenceDiagram
   actor User
   participant RunCommand
+  participant MaxGapFractionOption
   participant FastaReader
   participant Pipeline
   participant ProgressiveAligner
@@ -210,11 +212,12 @@ sequenceDiagram
   participant OutputOption
 
   User->>RunCommand: phylotool run input.fasta
-  RunCommand->>RunCommand: check --max-gap-fraction is 0 to 1
+  RunCommand->>MaxGapFractionOption: value()
+  MaxGapFractionOption-->>RunCommand: --max-gap-fraction, checked to be 0 to 1
   RunCommand->>FastaReader: read(input)
   FastaReader-->>RunCommand: List of Sequence
   RunCommand->>Pipeline: run(sequences, maxGapFraction)
-  Pipeline->>Pipeline: check at least 2 sequences
+  Pipeline->>Pipeline: Sequence.requireAtLeastTwo(sequences)
   Pipeline->>ProgressiveAligner: align(sequences)
   Note right of ProgressiveAligner: pairwise ProfileAligner (NW or Gotoh),<br/>UPGMA guide tree,<br/>profile against profile merge
   ProgressiveAligner-->>Pipeline: Alignment

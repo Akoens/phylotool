@@ -7,7 +7,6 @@ import java.util.concurrent.Callable;
 
 import nl.afkoens.phylotool.io.FastaReader;
 import nl.afkoens.phylotool.io.Writers;
-import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 import nl.afkoens.phylotool.msa.ProgressiveAligner;
 import picocli.CommandLine.Command;
@@ -23,8 +22,7 @@ class MsaCommand implements Callable<Integer> {
 
   @Override
   public Integer call() throws IOException {
-    List<Sequence> seqs = new FastaReader().read(input);
-    if (seqs.size() < 2) throw new InvalidInputException("need at least 2 sequences");
+    List<Sequence> seqs = Sequence.requireAtLeastTwo(new FastaReader().read(input));
     output.write(Writers.fasta(new ProgressiveAligner(gaps.aligner()).align(seqs)));
     return 0;
   }
