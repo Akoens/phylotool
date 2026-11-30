@@ -4,9 +4,11 @@
 For each grid point: simulate into benchmark/work/<taxa>_<length>_<seed>/, time msa, distance,
 tree and run, then compute the SP score of the alignment and the RF distance of the tree.
 MAFFT and IQ-TREE are compared when they are on PATH; their cells stay empty otherwise.
-Every FASTA file in data/ gets one extra row: timings and tool comparisons, no truth.
+Every FASTA file in data/ gets one extra row: timings and tool comparisons, no truth. A protein
+file is compared with IQ-TREE under the Poisson model, a DNA file under Jukes-Cantor, so both tools
+use the same model as phylotool. --grid none runs only the files in data/.
 
-Usage: python3 benchmark/bench.py --phylotool PATH --grid small|full --out FILE.csv
+Usage: python3 benchmark/bench.py --phylotool PATH --grid small|full|none --out FILE.csv
 """
 import argparse
 import csv
@@ -28,9 +30,15 @@ COLUMNS = ["dataset", "taxa", "length", "seed", "status", "t_msa", "t_distance",
 
 GRIDS = {
     "small": [(taxa, length, 1) for taxa in (5, 10) for length in (200, 500)],
+    "none": [],
     "full": [(taxa, length, seed) for taxa in (10, 20, 40, 80) for length in (500, 1000, 2000)
              for seed in (1, 2, 3)] + [(100, 5000, 1)],
 }
+
+
+def is_protein(seqs):
+    """phylotool's detection rule: protein when any sequence holds a letter that is never DNA."""
+    return any(set(s.upper()) & set("EFILPQ") for s in seqs.values())
 
 
 def timed(cmd, stdout=None):
@@ -60,7 +68,7 @@ def bench(phylotool, seqs, work, row, truth_aln=None, truth_tree=None):
     for stage, cmd in stages:
         code, seconds = timed(cmd)
         if code != 0:
-            # exit code 1 is bad input data: here, distances that Jukes-Cantor cannot correct
+            # exit code 1 is bad input data: here, distances the model cannot correct (saturated)
             row["status"] = "saturated" if code == 1 else "error"
             break
         row["t_" + stage] = f"{seconds:.3f}"
@@ -83,7 +91,8 @@ def bench(phylotool, seqs, work, row, truth_aln=None, truth_tree=None):
     iqtree = iqtree_binary()
     if iqtree and row.get("t_msa"):
         prefix = os.path.join(work, "iq")
-        code, seconds = timed([iqtree, "-s", aln, "-m", "JC", "-nt", "1", "-redo", "-quiet", "-pre", prefix],
+        model = ["-m", "Poisson", "-st", "AA"] if is_protein(sp_score.read_fasta(seqs)) else ["-m", "JC"]
+        code, seconds = timed([iqtree, "-s", aln, *model, "-nt", "1", "-redo", "-quiet", "-pre", prefix],
                               stdout=subprocess.DEVNULL)
         if code == 0:
             row["t_iqtree"] = f"{seconds:.3f}"

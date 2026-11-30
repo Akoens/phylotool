@@ -7,10 +7,9 @@ How accurate and how fast phylotool is, measured against a simulated truth and a
 - CPU: AMD Ryzen 5 7640U, 6 cores, 12 threads (`lscpu`)
 - Memory: 14 GB (`free -g`)
 - Java: OpenJDK 21.0.2 (the start script runs the Java in `JAVA_HOME`)
-- phylotool: commit `3d45cb8`
+- phylotool: commit `3d45cb8` for the simulated grid (26 November 2026); commit `06bd841` for the real-data rows (30 November 2026), rerun with `--grid none` after protein support was added. The commits between them do not change DNA output.
 - MAFFT v7.526, run as `mafft --auto`
-- IQ-TREE 3.1.4, run as `iqtree3 -m JC -nt 1` on phylotool's alignment
-- Date: 26 November 2026
+- IQ-TREE 3.1.4, run on phylotool's alignment as `iqtree3 -m JC -nt 1` for DNA and `iqtree3 -m Poisson -st AA -nt 1` for protein, so it uses the same model as phylotool
 
 Commands:
 
@@ -21,7 +20,7 @@ python3 benchmark/bench.py --phylotool "$P" --grid full --out benchmark/results.
 python3 benchmark/report.py benchmark/results.csv
 ```
 
-The simulated grid (`benchmark/simulate.py`) evolves DNA along a random tree with Jukes-Cantor substitutions and indels (mean branch length 0.03, indel rate 0.05): 10, 20, 40 and 80 taxa at 500, 1,000 and 2,000 bases, three seeds each, plus one family of 100 taxa at 5,000 bases. The real data is every FASTA file in `data/`.
+The simulated grid (`benchmark/simulate.py`) evolves DNA along a random tree with Jukes-Cantor substitutions and indels (mean branch length 0.03, indel rate 0.05): 10, 20, 40 and 80 taxa at 500, 1,000 and 2,000 bases, three seeds each, plus one family of 100 taxa at 5,000 bases. The real data is every FASTA file in `data/`: two 16S rRNA sets (DNA) and one cytochrome c set (protein).
 
 - **SP score:** the fraction of residue pairs aligned in the true alignment that the tool also aligns; 1 is perfect.
 - **RF / max:** the Robinson-Foulds distance to the other tree divided by its maximum, 2 × (taxa − 3); 0 is the same topology.
@@ -96,8 +95,9 @@ The simulated grid (`benchmark/simulate.py`) evolves DNA along a random tree wit
 
 | dataset | taxa | longest | status | run (s) | MAFFT (s) | IQ-TREE (s) | RF phylotool vs IQ-TREE |
 |---|---|---|---|---|---|---|---|
-| bacteria_16s | 23 | 1552 | ok | 1.748 | 5.478 | 1.577 | 10 of 40 |
-| bacteria_16s_2 | 6 | 1552 | ok | 0.368 | 0.438 | 0.074 | 0 of 6 |
+| bacteria_16s | 23 | 1552 | ok | 1.587 | 5.742 | 1.594 | 10 of 40 |
+| bacteria_16s_2 | 6 | 1552 | ok | 0.516 | 0.429 | 0.085 | 0 of 6 |
+| cytochrome_c | 20 | 114 | ok | 0.606 | 0.117 | 0.943 | 12 of 34 |
 
 ### Failed rows
 
@@ -115,8 +115,9 @@ The measured exponents come from the growth table above (at 80 taxa, and at 2,00
 
 ## Real data
 
-- `bacteria_16s` (23 sequences of 16S rRNA, 20 bacteria and 3 archaea): `run` takes 1.748 s. The three archaea (*Methanocaldococcus*, *Halobacterium*, *Sulfolobus*) form one group in phylotool's tree, as they do in IQ-TREE's.
-- `bacteria_16s_2` (6 GenBank 16S rRNA genes): `run` takes 0.368 s, and the tree has the same topology as IQ-TREE's (RF 0 of 6). *E. coli* and *Pseudomonas* pair up, and the three *Bacillus* species cluster.
+- `bacteria_16s` (23 sequences of 16S rRNA, 20 bacteria and 3 archaea): `run` takes 1.587 s. The three archaea (*Methanocaldococcus*, *Halobacterium*, *Sulfolobus*) form one group in phylotool's tree, as they do in IQ-TREE's.
+- `bacteria_16s_2` (6 GenBank 16S rRNA genes): `run` takes 0.516 s, and the tree has the same topology as IQ-TREE's (RF 0 of 6). *E. coli* and *Pseudomonas* pair up, and the three *Bacillus* species cluster.
+- `cytochrome_c` (cytochrome c from 20 species, UniProt Swiss-Prot, 103 to 114 residues): `run` takes 0.606 s, against 0.943 s for IQ-TREE; RF 12 of 34 against IQ-TREE's tree. In phylotool's tree the two fungi (*Saccharomyces*, *Neurospora*) pair up, and the three plants (*Arabidopsis*, wheat, rice) form one group; fungi and plants then join each other, with *Drosophila* next to them. Chicken and duck pair up and join the turtle, and frog and tuna pair up. The rattlesnake lands next to human and macaque, away from the other reptiles; its cytochrome c is a known outlier in the classic analysis of this protein (Fitch and Margoliash 1967). Cow and pig have identical sequences (distance 0).
 
 ## Findings
 
@@ -127,8 +128,9 @@ The measured exponents come from the growth table above (at 80 taxa, and at 2,00
 
 ## Limits
 
-- Jukes-Cantor is the only distance model: it assumes equal base frequencies and equal substitution rates.
-- Gaps are linear in this benchmark: every gap position costs the same.
+- Jukes-Cantor (DNA) assumes equal base frequencies and equal substitution rates; Poisson (protein) assumes the same for the 20 amino acids. Neither models rate differences between sites.
+- Gaps are linear for the DNA rows (-2 per position, the default) and affine for the protein row (-11 to open, -1 to extend, the protein default).
+- Cytochrome c is short (about 105 residues), so its tree rests on few sites; bootstrap support (`run --bootstrap`) shows how firm each branch is.
 - The guide tree for the multiple alignment is UPGMA, which assumes a molecular clock.
 - Pairwise alignment keeps a traceback of length × length bytes, so memory grows with length squared (25 MB per alignment at 5,000 bases, one per core during the pairwise stage).
 - All runs are on one laptop with a single seed set; the 100 × 5,000 point was run once.

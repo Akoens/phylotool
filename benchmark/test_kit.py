@@ -4,10 +4,23 @@ import os
 import tempfile
 import unittest
 
+import bench
 import report
 import rf
 import simulate
 import sp_score
+
+
+class ProteinDetectionTest(unittest.TestCase):
+
+    def test_protein_letters_make_a_protein_file(self):
+        self.assertTrue(bench.is_protein({"a": "MKVLEA", "b": "ACGT"}))
+
+    def test_dna_is_not_protein(self):
+        self.assertFalse(bench.is_protein({"a": "ACGT", "b": "AC-GT"}))
+
+    def test_iupac_codes_stay_dna(self):
+        self.assertFalse(bench.is_protein({"a": "ACGTNRYKM"}))
 
 
 class SpScoreTest(unittest.TestCase):

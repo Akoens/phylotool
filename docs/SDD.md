@@ -324,8 +324,9 @@ missing file the same way, and a new format is one subclass.
 
 **ADR-7: benchmark kit in standard-library Python.**
 Decision: the benchmark simulates DNA families with a known true alignment and
-tree, scores phylotool against that truth, and adds the real 16S sets in
-`data/` for timing and a sanity check. It uses only the Python standard
+tree, scores phylotool against that truth, and adds the real sets in `data/`
+(two 16S rRNA sets and one cytochrome c protein set) for timing and a sanity
+check. It uses only the Python standard
 library. Alternative considered: a Java benchmark harness, which would not
 need Python but makes calling MAFFT and IQ-TREE and writing CSV more work.
 Consequence: accuracy numbers come from simulated data only, because only
@@ -437,7 +438,8 @@ differ from `run` in the 6th decimal; the topology is the same.
   `PoissonTest`;
   `BootstrapTest`; `PipelineTest` and `PipelineRunTest` (the stages and
   Pipeline); `SubcommandTest` (every subcommand, options and exit codes);
-  `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set).
+  `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set and on the
+  cytochrome c protein set).
 - Expected values come from textbook examples (for example the
   Needleman-Wunsch and Smith-Waterman examples on Wikipedia) and from small
   cases computed by hand.
@@ -458,6 +460,9 @@ differ from `run` in the 6th decimal; the topology is the same.
   Robinson-Foulds distance, and against an IQ-TREE tree on the same alignment.
 - **Speed:** time each stage while growing the number and length of sequences,
   and report how runtime grows.
+- **Real data:** time every set in `data/`, DNA and protein, and compare its
+  tree with IQ-TREE's under the same model (Jukes-Cantor for DNA, Poisson for
+  protein).
 
 The measured results are in [docs/benchmark.md](benchmark.md).
 
@@ -569,3 +574,5 @@ relevant with story 11.
 - <https://bioinformaticshome.com/tools/msa/descriptions/BAliBASE.html>
 - <https://bigest-icube.fr/balibase/BAliBASE_R9/>
 - <https://bigest-icube.fr/balibase/BalibaseDownload>
+
+The UniProt Consortium. (2025). UniProt: The Universal Protein Knowledgebase in 2025. Nucleic Acids Research, 53(D1), D609–D617. https://doi.org/10.1093/nar/gkae1010

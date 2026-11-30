@@ -119,6 +119,7 @@ A value given on the command line always wins.
 
 - `data/bacteria_16s.fasta`: 23 16S rRNA sequences (20 bacteria and 3 archaea) from NCBI RefSeq Targeted Loci, downloaded by `benchmark/fetch_16s.py`.
 - `data/bacteria_16s_2.fasta`: 6 GenBank 16S rRNA genes (*E. coli*, *P. aeruginosa*, three *Bacillus* species and *S. aureus*), added by hand. The *S. aureus* record holds the IUPAC code Y.
+- `data/cytochrome_c.fasta`: cytochrome c protein from 20 species (mammals, birds, reptiles, a frog, a fish, a fly, two fungi and three plants) from UniProt Swiss-Prot, downloaded by `python3 benchmark/fetch_cytc.py > data/cytochrome_c.fasta`.
 
 ## Benchmark
 
