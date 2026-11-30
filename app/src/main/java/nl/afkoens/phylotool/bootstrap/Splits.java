@@ -11,10 +11,17 @@ import nl.afkoens.phylotool.model.Tree;
  * The splits of a tree: one per internal edge, as the leaf names on the side that lacks the
  * alphabetically smallest leaf. Edges with one leaf on a side are left out, so the result does not
  * depend on where the tree is rooted.
+ *
+ * <p>Cutting an edge splits the leaves into two sides. Example: {@code ((A,B),(C,D))} has one
+ * internal edge, between AB and CD. A is the smallest name, so the split is stored as {C, D}. Always
+ * storing the side without the smallest leaf gives each split exactly one form, so the same split
+ * from two differently rooted trees compares equal. An edge to a single leaf separates that leaf
+ * from the rest in every tree, so it carries no information and is left out.
  */
 public final class Splits {
   private Splits() {}
 
+  /** Every non-trivial split of the tree. */
   public static Set<Set<String>> of(Tree tree) {
     Set<String> all = leaves(tree);
     Set<Set<String>> out = new HashSet<>();
@@ -39,6 +46,7 @@ public final class Splits {
     return side.size() >= 2 && all.size() - side.size() >= 2 ? Set.copyOf(side) : null;
   }
 
+  /** The leaf names below a node, sorted. */
   static Set<String> leaves(Tree node) {
     Set<String> out = new TreeSet<>();
     if (node.children().isEmpty()) out.add(node.name());

@@ -16,10 +16,12 @@ public record Alphabet(String name, String symbols, char wildcard, String ambigu
   /** Letters that are amino acids but never DNA bases or IUPAC nucleotide codes. */
   private static final String PROTEIN_ONLY = "EFILPQ";
 
+  /** True for a symbol or an ambiguity code of this alphabet. */
   public boolean contains(char c) {
     return symbols.indexOf(c) >= 0 || isAmbiguous(c);
   }
 
+  /** True for the wildcard and the ambiguity codes: they are scored 0 and left out of distances. */
   public boolean isAmbiguous(char c) {
     return c == wildcard || ambiguityCodes.indexOf(c) >= 0;
   }

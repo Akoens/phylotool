@@ -7,6 +7,12 @@ import nl.afkoens.phylotool.model.Alphabet;
 import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 
+/**
+ * Reads FASTA: a header line starting with '>' and the id as its first word, then sequence lines
+ * until the next header. Blank lines are skipped, lowercase becomes uppercase, and ids must be
+ * unique. The residues are checked against an alphabet, given or detected (ADR-9); for DNA a file
+ * may use T or U but not both, and U becomes T.
+ */
 public class FastaReader extends ReaderTemplate<List<Sequence>> {
 
   private final Alphabet requested;

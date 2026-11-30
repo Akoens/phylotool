@@ -10,6 +10,7 @@ import picocli.CommandLine.Option;
 class OutputOption {
   @Option(names = {"-o", "--output"}, description = "write the result here instead of stdout") Path output;
 
+  /** Writes text to the -o file, or to stdout when none was given. */
   void write(String text) throws IOException {
     if (output != null) Files.writeString(output, text);
     else System.out.print(text);

@@ -13,6 +13,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Parameters;
 
+/** The {@code distance} subcommand: an aligned FASTA file in, a PHYLIP distance matrix out. */
 @Command(name = "distance", mixinStandardHelpOptions = true,
     description = "Compute distances from an aligned FASTA file (Jukes-Cantor for DNA, Poisson for protein), write a PHYLIP matrix.")
 class DistanceCommand implements Callable<Integer> {

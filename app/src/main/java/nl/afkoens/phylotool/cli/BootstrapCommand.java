@@ -21,6 +21,10 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
+/**
+ * The {@code bootstrap} subcommand: a neighbour-joining tree from an aligned FASTA file, with
+ * bootstrap support values. {@code run --bootstrap} reuses its static helpers.
+ */
 @Command(name = "bootstrap", mixinStandardHelpOptions = true,
     description = "Build a neighbour-joining tree from an aligned FASTA file, write Newick with bootstrap support values.")
 class BootstrapCommand implements Callable<Integer> {

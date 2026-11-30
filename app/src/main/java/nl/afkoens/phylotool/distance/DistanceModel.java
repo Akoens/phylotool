@@ -2,7 +2,10 @@ package nl.afkoens.phylotool.distance;
 
 import nl.afkoens.phylotool.model.Alphabet;
 
-/** Strategy: turns the fraction of differing sites into an evolutionary distance. */
+/**
+ * Strategy (ADR-5): turns the fraction of differing sites into an evolutionary distance.
+ * {@link JukesCantor} for DNA, {@link Poisson} for protein.
+ */
 @FunctionalInterface
 public interface DistanceModel {
   /**

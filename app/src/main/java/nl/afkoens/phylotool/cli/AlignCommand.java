@@ -23,6 +23,11 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
+/**
+ * The {@code align} subcommand: aligns the first two records of a FASTA file, globally with
+ * {@link nl.afkoens.phylotool.align.ProfileAligner} or locally with
+ * {@link nl.afkoens.phylotool.align.SmithWaterman}. The score goes to stderr.
+ */
 @Command(name = "align", mixinStandardHelpOptions = true,
     description = "Align the first two records of a FASTA file, write aligned FASTA. Global by default (Needleman-Wunsch, or Gotoh for affine gaps); --local for Smith-Waterman.")
 class AlignCommand implements Callable<Integer> {

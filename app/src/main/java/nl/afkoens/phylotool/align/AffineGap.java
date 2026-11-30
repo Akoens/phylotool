@@ -1,6 +1,9 @@
 package nl.afkoens.phylotool.align;
 
-/** A gap of length k costs open + (k - 1) * extend. */
+/**
+ * A gap of length k costs open + (k - 1) * extend (story 4). The command line always builds this
+ * type; equal values behave as a linear gap.
+ */
 public record AffineGap(double open, double extend) implements GapPenalty {
   public AffineGap {
     if (open > 0 || extend > 0)

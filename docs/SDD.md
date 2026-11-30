@@ -440,12 +440,39 @@ differ from `run` in the 6th decimal; the topology is the same.
   Pipeline); `SubcommandTest` (every subcommand, options and exit codes);
   `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set and on the
   cytochrome c protein set).
-- Expected values come from textbook examples (for example the
-  Needleman-Wunsch and Smith-Waterman examples on Wikipedia) and from small
-  cases computed by hand.
+- Expected values come from textbook examples and from small cases computed
+  by hand. The unit tests use small hand-made inputs on purpose: their right
+  answer can be worked out on paper. Real data is only used where the answer
+  is not known in advance (`RealDataTest`, the benchmark).
+  - Needleman-Wunsch: `GCATGCG` against `GATTACA` with match 1, mismatch -1
+    and gap -1 has optimal score 0, the worked example on Wikipedia
+    (Needleman & Wunsch, 1970).
+  - Smith-Waterman: `TGTTACGG` against `GGTTGACTA` with match 3, mismatch -3
+    and gap -2 gives `GTT-AC` over `GTTGAC`, score 13, both starting at
+    position 2, the worked example on Wikipedia.
+  - Gotoh: `AAAA` against `AA` with match 1, gap open -5 and extend -1. Two
+    matches give +2 and one gap of length 2 costs -5 - 1, so the best score
+    is 2 - 6 = -4; two gaps of length 1 would cost -10.
+  - Distances: the differing sites are counted by hand. For example, `ACGT`
+    against `ACGA` differs in 1 of 4 sites (p = 0.25). In `A-GT` against
+    `ACGA` the gap column is skipped, leaving 1 of 3 (p = 1/3).
+  - Neighbour joining: the matrix comes from a known tree (A:1 and B:2 joined
+    by a branch of 3 to C:1 and D:2), so d(A,C) = 1 + 3 + 1 = 5, and so on.
+    Such an additive matrix must give back the exact tree.
+  - Bootstrap: 200 columns where a equals b, c equals d, and the pairs differ
+    in 40 columns. Every resample keeps that split, so its support must be
+    100.
+  - BLOSUM62: the expected scores are copied from the NCBI matrix file
+    (Henikoff & Henikoff, 1992).
+  - The files under `app/src/test/resources/fasta` and `phylip` are written by
+    hand, each with one property to test (for example `invalid_char.fasta`
+    holds an `X` in its second record).
 - `GoldenTest` compares the full `run` output for `golden/family8.fasta`
+  (8 random sequences of 120 bases, made with a small generator script)
   against the alignment (`family8.aln.fasta`), matrix (`family8.phy`) and tree
-  (`family8.nwk`) pinned in `app/src/test/resources/golden`.
+  (`family8.nwk`) pinned in `app/src/test/resources/golden`. Those files are
+  phylotool's own output of 17 Nov 2026, not values computed by hand: a
+  regression net that shows when a change alters the output.
 - The benchmark kit has its own unit tests in `benchmark/test_kit.py`, and
   compares phylotool with MAFFT and IQ-TREE on the same data (5.2).
 - GitHub Actions (`.github/workflows/build.yml`) runs `./gradlew build` on
@@ -473,11 +500,12 @@ to said codebase.
 
 **Needleman-Wunsch (NW)**
 A method for pairwise alignment, also called global alignment, utilizing DP to
-score two sequences based on similarity.
+score two sequences based on similarity (Needleman & Wunsch, 1970).
 
 **Smith-Waterman (SW)**
 The local variant of NW: scores may not drop below zero, so the best scoring
-region of two sequences is found instead of the full-length alignment.
+region of two sequences is found instead of the full-length alignment (Smith &
+Waterman, 1981).
 
 **Scoring matrix**
 A table giving the score for aligning each pair of symbols. For DNA it is a
@@ -499,42 +527,43 @@ one long gap is cheaper than many short ones.
 
 **Gotoh**
 The algorithm that computes alignments with affine gap penalties in O(n*m)
-time, using three DP matrices.
+time, using three DP matrices (Gotoh, 1982).
 
 **Guide tree**
 The tree that decides in which order sequences are merged in a progressive
-MSA. Here built with UPGMA.
+MSA (Feng & Doolittle, 1987). Here built with UPGMA.
 
 **UPGMA**
 A clustering method that repeatedly joins the two closest groups and assumes a
-constant rate of evolution.
+constant rate of evolution (Sokal & Michener, 1958).
 
 **Neighbour joining (NJ)**
 A distance-based tree method that does not assume a constant rate, and gives an
-unrooted tree.
+unrooted tree (Saitou & Nei, 1987).
 
 **Jukes-Cantor**
 A DNA substitution model in which every base changes to every other at the same
 rate. Distance d = -3/4 ln(1 - 4p/3) for p the fraction of differing sites.
-Undefined for p >= 0.75 (saturation).
+Undefined for p >= 0.75 (saturation) (Jukes & Cantor, 1969).
 
 **BLOSUM62**
 A protein substitution matrix (Henikoff and Henikoff 1992): log-odds scores
 for each amino acid pair, counted in conserved blocks of proteins with at most
 62 % identity. Identical rare residues score high (W/W 11), common or similar
-swaps score near 0. `Blosum62` in Align.
+swaps score near 0 (Henikoff & Henikoff, 1992). `Blosum62` in Align.
 
 **Poisson correction**
 A protein distance that corrects the fraction of differing sites p for
 multiple substitutions at one site: d = -ln(1 - p). Undefined for p = 1
-(saturation). `Poisson` in Distance.
+(saturation) (Nei & Kumar, 2000). `Poisson` in Distance.
 
 **Newick**
 A text format for trees using nested parentheses, e.g. `(A:0.1,B:0.2,C:0.3);`.
 
 **Bootstrapping**
 Resampling alignment columns with replacement, rebuilding the tree, and
-counting how often each split reappears, to estimate support per branch.
+counting how often each split reappears, to estimate support per branch
+(Felsenstein, 1985).
 
 **Template Method**
 A design pattern where a base class fixes the steps of an algorithm and
@@ -554,25 +583,128 @@ benchmark.
 **Robinson-Foulds distance (RF)**
 The number of splits found in only one of two trees with the same leaves; 0
 means the same topology. Divided by its maximum, 2 × (leaves − 3), it compares
-trees of different sizes.
+trees of different sizes (Robinson & Foulds, 1981).
 
 ## 7. References
 
-### General terminology
+References follow APA 7. In-text citations elsewhere in this document point
+here.
 
-- <https://en.wikipedia.org/wiki/Sequence_alignment>
-- <https://en.wikipedia.org/wiki/Needleman%E2%80%93Wunsch_algorithm>
-- <https://en.wikipedia.org/wiki/Smith%E2%80%93Waterman_algorithm>
-- <https://en.wikipedia.org/wiki/Algorithmic_paradigm>
-- <https://en.wikipedia.org/wiki/MAFFT>
+### Algorithms and models
 
-### Benchmark reference sets for MSA
+Durbin, R., Eddy, S. R., Krogh, A., & Mitchison, G. (1998). *Biological
+sequence analysis: Probabilistic models of proteins and nucleic acids*.
+Cambridge University Press. https://doi.org/10.1017/CBO9780511790492
 
-BAliBASE is protein-only, so it is not used for the DNA MVP. It becomes
-relevant with story 11.
+Felsenstein, J. (1985). Confidence limits on phylogenies: An approach using the
+bootstrap. *Evolution, 39*(4), 783–791.
+https://doi.org/10.1111/j.1558-5646.1985.tb00420.x
 
-- <https://bioinformaticshome.com/tools/msa/descriptions/BAliBASE.html>
-- <https://bigest-icube.fr/balibase/BAliBASE_R9/>
-- <https://bigest-icube.fr/balibase/BalibaseDownload>
+Feng, D.-F., & Doolittle, R. F. (1987). Progressive sequence alignment as a
+prerequisite to correct phylogenetic trees. *Journal of Molecular Evolution,
+25*(4), 351–360. https://doi.org/10.1007/BF02603120
 
-The UniProt Consortium. (2025). UniProt: The Universal Protein Knowledgebase in 2025. Nucleic Acids Research, 53(D1), D609–D617. https://doi.org/10.1093/nar/gkae1010
+Fitch, W. M., & Margoliash, E. (1967). Construction of phylogenetic trees.
+*Science, 155*(3760), 279–284. https://doi.org/10.1126/science.155.3760.279
+
+Gotoh, O. (1982). An improved algorithm for matching biological sequences.
+*Journal of Molecular Biology, 162*(3), 705–708.
+https://doi.org/10.1016/0022-2836(82)90398-9
+
+Henikoff, S., & Henikoff, J. G. (1992). Amino acid substitution matrices from
+protein blocks. *Proceedings of the National Academy of Sciences, 89*(22),
+10915–10919. https://doi.org/10.1073/pnas.89.22.10915
+
+Jukes, T. H., & Cantor, C. R. (1969). Evolution of protein molecules. In H. N.
+Munro (Ed.), *Mammalian protein metabolism* (pp. 21–132). Academic Press.
+https://doi.org/10.1016/B978-1-4832-3211-9.50009-7
+
+Needleman, S. B., & Wunsch, C. D. (1970). A general method applicable to the
+search for similarities in the amino acid sequence of two proteins. *Journal
+of Molecular Biology, 48*(3), 443–453.
+https://doi.org/10.1016/0022-2836(70)90057-4
+
+Nei, M., & Kumar, S. (2000). *Molecular evolution and phylogenetics*. Oxford
+University Press.
+
+Robinson, D. F., & Foulds, L. R. (1981). Comparison of phylogenetic trees.
+*Mathematical Biosciences, 53*(1–2), 131–147.
+https://doi.org/10.1016/0025-5564(81)90043-2
+
+Saitou, N., & Nei, M. (1987). The neighbor-joining method: A new method for
+reconstructing phylogenetic trees. *Molecular Biology and Evolution, 4*(4),
+406–425. https://doi.org/10.1093/oxfordjournals.molbev.a040454
+
+Smith, T. F., & Waterman, M. S. (1981). Identification of common molecular
+subsequences. *Journal of Molecular Biology, 147*(1), 195–197.
+https://doi.org/10.1016/0022-2836(81)90087-5
+
+Sokal, R. R., & Michener, C. D. (1958). A statistical method for evaluating
+systematic relationships. *University of Kansas Science Bulletin, 38*,
+1409–1438.
+
+### Data sources
+
+O'Leary, N. A., Wright, M. W., Brister, J. R., Ciufo, S., Haddad, D., McVeigh,
+R., Rajput, B., Robbertse, B., Smith-White, B., Ako-Adjei, D., Astashyn, A.,
+Badretdin, A., Bao, Y., Blinkova, O., Brover, V., Chetvernin, V., Choi, J.,
+Cox, E., Ermolaeva, O., ... Pruitt, K. D. (2016). Reference sequence (RefSeq)
+database at NCBI: Current status, taxonomic expansion, and functional
+annotation. *Nucleic Acids Research, 44*(D1), D733–D745.
+https://doi.org/10.1093/nar/gkv1189
+(`data/bacteria_16s.fasta`: RefSeq Targeted Loci, BioProjects 33175 and 33317.)
+
+Sayers, E. W., Cavanaugh, M., Clark, K., Pruitt, K. D., Sherry, S. T., Yankie,
+L., & Karsch-Mizrachi, I. (2024). GenBank 2024 update. *Nucleic Acids
+Research, 52*(D1), D134–D137. https://doi.org/10.1093/nar/gkad903
+(`data/bacteria_16s_2.fasta`: GenBank records LC069032.1, HE978271.1,
+AJ276351.1, X68416.1 and LC508803.1, and RefSeq record NR_114581.1.)
+
+The UniProt Consortium. (2025). UniProt: The Universal Protein Knowledgebase
+in 2025. *Nucleic Acids Research, 53*(D1), D609–D617.
+https://doi.org/10.1093/nar/gkae1010
+(`data/cytochrome_c.fasta` and `data/cftr_6species.fasta`: reviewed
+UniProtKB/Swiss-Prot entries.)
+
+Thompson, J. D., Koehl, P., Ripp, R., & Poch, O. (2005). BAliBASE 3.0: Latest
+developments of the multiple sequence alignment benchmark. *Proteins:
+Structure, Function, and Bioinformatics, 61*(1), 127–136.
+https://doi.org/10.1002/prot.20527
+(Reference alignments for the MSA benchmark: <https://bigest-icube.fr/balibase/BAliBASE_R9/>.)
+
+### Software
+
+Katoh, K., & Standley, D. M. (2013). MAFFT multiple sequence alignment
+software version 7: Improvements in performance and usability. *Molecular
+Biology and Evolution, 30*(4), 772–780. https://doi.org/10.1093/molbev/mst010
+
+Minh, B. Q., Schmidt, H. A., Chernomor, O., Schrempf, D., Woodhams, M. D.,
+von Haeseler, A., & Lanfear, R. (2020). IQ-TREE 2: New models and efficient
+methods for phylogenetic inference in the genomic era. *Molecular Biology and
+Evolution, 37*(5), 1530–1534. https://doi.org/10.1093/molbev/msaa015
+
+Wong, T., Ly-Trong, N., Ren, H., Baños, H., Roger, A., Susko, E., Bielow, C.,
+De Maio, N., Goldman, N., Hahn, M., Huttley, G., Lanfear, R., & Minh, B. Q.
+(2025). *IQ-TREE 3: Phylogenomic inference software using complex
+evolutionary models* [Preprint]. EcoEvoRxiv. https://doi.org/10.32942/X2P62N
+
+Popma, R. (2025). *picocli* (Version 4.7.7) [Computer software].
+https://picocli.info
+
+The JUnit Team. (2025). *JUnit* (Version 6.0.1) [Computer software].
+https://junit.org
+
+### Further reading
+
+Wikipedia contributors. (n.d.). Sequence alignment. In *Wikipedia*. Retrieved
+November 30, 2026, from https://en.wikipedia.org/wiki/Sequence_alignment
+
+Wikipedia contributors. (n.d.). Needleman–Wunsch algorithm. In *Wikipedia*.
+Retrieved November 30, 2026, from
+https://en.wikipedia.org/wiki/Needleman%E2%80%93Wunsch_algorithm
+(source of the textbook example in `PipelineTest`)
+
+Wikipedia contributors. (n.d.). Smith–Waterman algorithm. In *Wikipedia*.
+Retrieved November 30, 2026, from
+https://en.wikipedia.org/wiki/Smith%E2%80%93Waterman_algorithm
+(source of the textbook example in `SmithWatermanTest`)

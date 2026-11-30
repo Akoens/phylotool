@@ -2,6 +2,10 @@ package nl.afkoens.phylotool.model;
 
 import java.util.List;
 
+/**
+ * One FASTA record: its id (the first word of the header) and its residues, uppercase, without
+ * gaps.
+ */
 public record Sequence(String id, String residues) {
 
   /** Returns seqs, or throws InvalidInputException when it holds fewer than 2 sequences. */

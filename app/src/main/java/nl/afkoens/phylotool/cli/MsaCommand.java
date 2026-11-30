@@ -13,6 +13,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Parameters;
 
+/** The {@code msa} subcommand: progressive multiple alignment, written as aligned FASTA. */
 @Command(name = "msa", mixinStandardHelpOptions = true,
     description = "Align all records of a FASTA file progressively, write aligned FASTA in input order.")
 class MsaCommand implements Callable<Integer> {

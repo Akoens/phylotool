@@ -2,7 +2,10 @@ package nl.afkoens.phylotool.align;
 
 import nl.afkoens.phylotool.model.Alphabet;
 
-/** Strategy: the score of aligning residue a with residue b. */
+/**
+ * Strategy (ADR-5): the score of aligning residue a with residue b. Higher is more alike. The
+ * aligners only see this interface, so protein needed a new matrix and no aligner change (ADR-1).
+ */
 @FunctionalInterface
 public interface ScoringMatrix {
   double score(char a, char b);

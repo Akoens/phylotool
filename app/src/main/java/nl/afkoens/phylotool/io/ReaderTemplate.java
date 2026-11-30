@@ -5,9 +5,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Template Method: every reader loads the file, parses its structure, then validates its content. */
+/**
+ * Template Method (ADR-6): every reader loads the file, parses its structure, then validates its
+ * content. {@link #read} fixes that order and is final; subclasses only fill in the two steps.
+ */
 public abstract class ReaderTemplate<T> {
 
+  /** @throws InvalidInputException when the file cannot be read or its content is invalid */
   public final T read(Path path) {
     String raw;
     try {

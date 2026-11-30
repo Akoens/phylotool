@@ -6,16 +6,26 @@ import java.util.List;
 
 /**
  * The scores of one column of profile a against one column of profile b, and of a column against a
- * column of gaps. A column pair scores the sum over symbol pairs of countA * countB * pair score,
- * divided once by the number of row pairs. With integer scores every sum is exact, so this equals
- * averaging over all row pairs one by one.
+ * column of gaps, shared by {@link NeedlemanWunsch} and {@link Gotoh}. A column pair scores the sum
+ * over symbol pairs of countA * countB * pair score, divided once by the number of row pairs
+ * (sum-of-pairs). With integer scores every sum is exact, so this equals averaging over all row
+ * pairs one by one.
+ *
+ * <p>Worked example, match 2 and mismatch -1: column {A, A} against column {A, C} has the row pairs
+ * A/A, A/C, A/A, A/C, so it scores (2 - 1 + 2 - 1) / 4 = 0.5. As counts: A×A occurs 2 × 1 times
+ * (+2 each) and A×C 2 × 1 times (-1 each), so (2·2 + 2·(-1)) / 4 = 0.5.
+ *
+ * <p>Speed: a naive column pair loops over rowsA × rowsB row pairs, and the aligner asks for every
+ * column pair. Here the work per column of a is done once: {@code weightA[i][y]} is the summed score
+ * of column i against one row holding symbol y. A column pair then costs one multiply-add per
+ * distinct symbol in column j of b, usually 1 to 5, whatever the number of rows.
  *
  * <p>Only ASCII symbols are supported: the symbol index is a fixed table of 128 entries. The readers
  * only let ASCII through, and any other character throws IllegalArgumentException.
  */
 final class ColumnScores {
 
-  private final double pairs;
+  private final double pairs; // rowsA × rowsB, the number of row pairs to average over
   private final double[][] weightA; // [column of a][symbol]: score against one row holding that symbol
   private final int[][] symB, cntB; // per column of b: the symbols present and how often
   /** Column i of a against a column of gaps. */
@@ -31,7 +41,8 @@ final class ColumnScores {
   ColumnScores(ScoringMatrix scoring, double gapCost, List<String> a, List<String> b) {
     int n = a.get(0).length(), m = b.get(0).length();
 
-    // Index 0 is the gap.
+    // Give every symbol in the two profiles a small index, so counts fit in short arrays.
+    // Index 0 is the gap; the others follow in order of first appearance.
     StringBuilder symbols = new StringBuilder("-");
     int[] index = new int[128];
     Arrays.fill(index, -1);
@@ -46,6 +57,7 @@ final class ColumnScores {
             symbols.append(ch);
           }
         }
+    // s[x][y]: the score of symbol x against symbol y, with the gap rules folded in.
     int k = symbols.length();
     double[][] s = new double[k][k];
     for (int x = 0; x < k; x++)
@@ -57,6 +69,7 @@ final class ColumnScores {
       }
 
     int[][] ca = counts(a, index, k), cb = counts(b, index, k);
+    // Profile a: per column, the weight of each symbol of b against all rows of that column.
     pairs = (double) a.size() * b.size();
     weightA = new double[n][k];
     gapA = new double[n];
@@ -65,9 +78,12 @@ final class ColumnScores {
       for (int x = 0; x < k; x++)
         if (ca[i][x] != 0)
           for (int y = 0; y < k; y++) weightA[i][y] += ca[i][x] * s[x][y];
+      // Against a full gap column every row of b is '-', so the weight of symbol 0 is all we need.
+      // Divided out, this is gapCost times the fraction of rows of a that hold a residue.
       gapA[i] = weightA[i][0] * b.size() / pairs;
       residuesA[i] = (double) (a.size() - ca[i][0]) / a.size();
     }
+    // Profile b: per column, only the symbols that occur and their counts, so pair() skips zeros.
     symB = new int[m][];
     cntB = new int[m][];
     gapB = new double[m];
@@ -82,7 +98,7 @@ final class ColumnScores {
         if (cb[j][y] != 0) {
           symB[j][p] = y;
           cntB[j][p++] = cb[j][y];
-          sum += cb[j][y] * s[0][y];
+          sum += cb[j][y] * s[0][y]; // this symbol against a gap, once per row that holds it
         }
       gapB[j] = sum * a.size() / pairs;
       residuesB[j] = (double) (b.size() - cb[j][0]) / b.size();
@@ -97,7 +113,7 @@ final class ColumnScores {
     return c;
   }
 
-  /** Column i of a against column j of b, both 0-based. */
+  /** Column i of a against column j of b, both 0-based: the average score over all row pairs. */
   double pair(int i, int j) {
     double sum = 0;
     double[] w = weightA[i];
@@ -111,6 +127,8 @@ final class ColumnScores {
    * the start: 'M' takes a column of both, 'X' a column of a against gaps, 'Y' gaps against a column of b.
    */
   static List<String> rows(List<String> a, List<String> b, CharSequence movesFromEnd) {
+    // i and j are the next unused column of a and of b; reading the moves back to front walks the
+    // alignment from its first column to its last.
     int rows = a.size() + b.size();
     StringBuilder[] out = new StringBuilder[rows];
     for (int r = 0; r < rows; r++) out[r] = new StringBuilder();

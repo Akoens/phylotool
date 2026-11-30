@@ -24,12 +24,23 @@ public class Bootstrap {
   private final long seed;
   private int skipped;
 
+  /**
+   * @param treeBuilder builds a tree from an alignment; given as a function so this package does
+   *     not depend on the distance and tree packages
+   * @param replicates the number of resampled alignments
+   * @param seed makes the resampling, and so the output, reproducible
+   */
   public Bootstrap(Function<Alignment, Tree> treeBuilder, int replicates, long seed) {
     this.treeBuilder = treeBuilder;
     this.replicates = replicates;
     this.seed = seed;
   }
 
+  /**
+   * The original tree with the support of each internal edge as the label of the node below it.
+   *
+   * @throws InvalidInputException when every replicate failed
+   */
   public Tree annotate(Alignment alignment, Tree original) {
     Random random = new Random(seed); // one generator for all replicates, in order
     int length = alignment.length();
@@ -37,6 +48,8 @@ public class Bootstrap {
     int ran = 0;
     skipped = 0;
     for (int r = 0; r < replicates; r++) {
+      // One replicate: draw length column indices with replacement, so some columns appear twice
+      // and others not at all, then rebuild the rows from them.
       int[] columns = new int[length];
       for (int c = 0; c < length; c++) columns[c] = random.nextInt(length);
       List<String> rows = new ArrayList<>();
@@ -53,6 +66,7 @@ public class Bootstrap {
         continue;
       }
       ran++;
+      // Count every split of this replicate's tree; the original's splits are looked up later.
       for (Set<String> split : Splits.of(tree)) hits.merge(split, 1, Integer::sum);
     }
     if (ran == 0) throw new InvalidInputException("all replicates failed");
@@ -64,6 +78,10 @@ public class Bootstrap {
     return skipped;
   }
 
+  /**
+   * Copies the tree, naming each internal node with the percentage of replicates that had the split
+   * of the edge above it, rounded to a whole number. The root has no edge above it and stays unnamed.
+   */
   private static Tree label(Tree node, Set<String> all, Map<Set<String>, Integer> hits, int ran, boolean root) {
     if (node.children().isEmpty()) return node;
     List<Tree> children = new ArrayList<>();

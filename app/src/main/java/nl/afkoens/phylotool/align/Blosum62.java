@@ -4,11 +4,17 @@ import java.util.Arrays;
 
 /**
  * BLOSUM62 substitution scores for protein (Henikoff and Henikoff 1992), copied from
- * https://ftp.ncbi.nlm.nih.gov/blast/matrices/BLOSUM62 without the stop symbol. B, Z and X score
- * with their own rows from that file.
+ * https://ftp.ncbi.nlm.nih.gov/blast/matrices/BLOSUM62 without the stop symbol.
+ *
+ * <p>BLOSUM62 is a log-odds matrix: Henikoff and Henikoff counted amino acid pairs in conserved
+ * blocks of related proteins, after clustering sequences above 62 % identity, and scored each pair
+ * by how much more often it occurs than chance predicts. Positive scores mean "seen together more
+ * often than chance" (W/W is 11 because tryptophan is rare and conserved), negative ones less often.
+ * B, Z and X score with their own rows from the NCBI file.
  */
 public final class Blosum62 implements ScoringMatrix {
 
+  // Rows and columns: A R N D C Q E G H I L K M F P S T W Y V B Z X, as in the NCBI file.
   private static final String MATRIX = """
          A  R  N  D  C  Q  E  G  H  I  L  K  M  F  P  S  T  W  Y  V  B  Z  X
       A  4 -1 -2 -2  0 -1 -1  0 -2 -1 -1 -1 -1 -2 -1  1  0 -3 -2  0 -2 -1  0
@@ -38,6 +44,7 @@ public final class Blosum62 implements ScoringMatrix {
 
   private static final int[][] SCORES = parse();
 
+  /** Turns the text block into a 128 × 128 table indexed by the two ASCII characters. */
   private static int[][] parse() {
     int[][] s = new int[128][128];
     for (int[] row : s) Arrays.fill(row, Integer.MIN_VALUE); // marks a symbol that is not in the matrix
@@ -51,6 +58,7 @@ public final class Blosum62 implements ScoringMatrix {
     return s;
   }
 
+  /** @throws IllegalArgumentException for a symbol that is not in the matrix */
   @Override
   public double score(char a, char b) {
     int s = a < 128 && b < 128 ? SCORES[a][b] : Integer.MIN_VALUE;

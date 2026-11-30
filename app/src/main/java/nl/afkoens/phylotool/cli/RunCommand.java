@@ -23,6 +23,10 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Parameters;
 import picocli.CommandLine.Spec;
 
+/**
+ * The {@code run} subcommand: the whole pipeline from FASTA to Newick through
+ * {@link nl.afkoens.phylotool.pipeline.Pipeline}, with optional intermediate files and bootstrap.
+ */
 @Command(name = "run", mixinStandardHelpOptions = true,
     description = "Align a FASTA file, compute distances (Jukes-Cantor for DNA, Poisson for protein), write a neighbour-joining tree as Newick.")
 class RunCommand implements Callable<Integer> {

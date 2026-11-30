@@ -10,6 +10,7 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Parameters;
 
+/** The {@code tree} subcommand: a PHYLIP distance matrix in, a neighbour-joining Newick tree out. */
 @Command(name = "tree", mixinStandardHelpOptions = true,
     description = "Build a neighbour-joining tree from a PHYLIP distance matrix, write Newick.")
 class TreeCommand implements Callable<Integer> {

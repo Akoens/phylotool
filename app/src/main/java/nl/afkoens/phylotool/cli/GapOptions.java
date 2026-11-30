@@ -26,6 +26,7 @@ class GapOptions {
       description = "cost of each further position of a gap, 0 or lower (default: -2 for DNA, -1 for protein)")
   Double extend;
 
+  /** The gap penalty from the options, with the defaults of the alphabet for missing values. */
   GapPenalty penalty(Alphabet alphabet, boolean local) {
     boolean protein = alphabet == Alphabet.PROTEIN;
     double o = open != null ? open : protein ? (local ? -8 : -11) : -2;
@@ -35,6 +36,7 @@ class GapOptions {
     return new AffineGap(o, e);
   }
 
+  /** The global aligner for the alphabet: its scoring matrix and these gap penalties. */
   ProfileAligner aligner(Alphabet alphabet) {
     return ProfileAligner.of(ScoringMatrix.of(alphabet), penalty(alphabet, false));
   }
