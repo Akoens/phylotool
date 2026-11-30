@@ -16,14 +16,17 @@ import picocli.CommandLine.Parameters;
 @Command(name = "msa", mixinStandardHelpOptions = true,
     description = "Align all records of a FASTA file progressively, write aligned FASTA in input order.")
 class MsaCommand implements Callable<Integer> {
-  @Parameters(index = "0", description = "DNA FASTA file") Path input;
+  @Parameters(index = "0", description = "DNA or protein FASTA file") Path input;
   @Mixin OutputOption output;
   @Mixin GapOptions gaps;
+  @Mixin AlphabetOption alphabet;
 
   @Override
   public Integer call() throws IOException {
-    List<Sequence> seqs = Sequence.requireAtLeastTwo(new FastaReader().read(input));
-    output.write(Writers.fasta(new ProgressiveAligner(gaps.aligner()).align(seqs)));
+    FastaReader reader = new FastaReader(alphabet.fixed());
+    List<Sequence> seqs = Sequence.requireAtLeastTwo(reader.read(input));
+    alphabet.report(reader.alphabet());
+    output.write(Writers.fasta(new ProgressiveAligner(gaps.aligner(reader.alphabet())).align(seqs)));
     return 0;
   }
 }

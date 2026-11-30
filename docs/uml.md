@@ -45,6 +45,8 @@ classDiagram
   class Alphabet {
     <<record>>
     +DNA Alphabet$
+    +PROTEIN Alphabet$
+    +detect(List~Sequence~ seqs)$ Alphabet
     +contains(char c) boolean
     +isAmbiguous(char c) boolean
   }
@@ -69,6 +71,10 @@ classDiagram
 
   class ScoringMatrix {
     <<interface>>
+    +score(char a, char b) double
+    +of(Alphabet a)$ ScoringMatrix
+  }
+  class Blosum62 {
     +score(char a, char b) double
   }
   class MatchMismatch {
@@ -109,6 +115,7 @@ classDiagram
     +align(String a, String b) Result
   }
   ScoringMatrix <|.. MatchMismatch
+  ScoringMatrix <|.. Blosum62
   GapPenalty <|.. LinearGap
   GapPenalty <|.. AffineGap
   ProfileAligner <|.. NeedlemanWunsch
@@ -124,14 +131,21 @@ classDiagram
   class DistanceModel {
     <<interface>>
     +distance(double p) double
+    +alphabet() Alphabet
+    +of(Alphabet a)$ DistanceModel
   }
   class JukesCantor {
     +distance(double p) double
+  }
+  class Poisson {
+    +distance(double p) double
+    +alphabet() Alphabet
   }
   class DistanceCalculator {
     +compute(Alignment aln, double maxGapFraction) DistanceMatrix
   }
   DistanceModel <|.. JukesCantor
+  DistanceModel <|.. Poisson
   DistanceCalculator --> DistanceModel
   DistanceCalculator ..> Alignment
   DistanceCalculator ..> DistanceMatrix
@@ -143,10 +157,14 @@ classDiagram
     #validate(T parsed) T*
   }
   class FastaReader {
+    +FastaReader(Alphabet alphabetOrNull)
+    +alphabet() Alphabet
     #parse(String raw) List~Sequence~
     #validate(List~Sequence~ parsed) List~Sequence~
   }
   class AlignedFastaReader {
+    +AlignedFastaReader(Alphabet alphabetOrNull)
+    +alphabet() Alphabet
     #parse(String raw) Alignment
     #validate(Alignment parsed) Alignment
   }
@@ -204,6 +222,7 @@ sequenceDiagram
   actor User
   participant RunCommand
   participant MaxGapFractionOption
+  participant AlphabetOption
   participant FastaReader
   participant Pipeline
   participant ProgressiveAligner
@@ -214,15 +233,16 @@ sequenceDiagram
   User->>RunCommand: phylotool run input.fasta
   RunCommand->>MaxGapFractionOption: value()
   MaxGapFractionOption-->>RunCommand: --max-gap-fraction, checked to be 0 to 1
-  RunCommand->>FastaReader: read(input)
-  FastaReader-->>RunCommand: List of Sequence
+  RunCommand->>FastaReader: read(input), alphabet forced or detected
+  FastaReader-->>RunCommand: List of Sequence, alphabet()
+  RunCommand->>AlphabetOption: report(alphabet), stderr line when protein was detected
   RunCommand->>Pipeline: run(sequences, maxGapFraction)
   Pipeline->>Pipeline: Sequence.requireAtLeastTwo(sequences)
   Pipeline->>ProgressiveAligner: align(sequences)
   Note right of ProgressiveAligner: pairwise ProfileAligner (NW or Gotoh),<br/>UPGMA guide tree,<br/>profile against profile merge
   ProgressiveAligner-->>Pipeline: Alignment
   Pipeline->>DistanceCalculator: compute(alignment, maxGapFraction)
-  Note right of DistanceCalculator: JukesCantor.distance(p)<br/>for every pair
+  Note right of DistanceCalculator: JukesCantor (DNA) or Poisson (protein)<br/>distance(p) for every pair
   DistanceCalculator-->>Pipeline: DistanceMatrix
   Pipeline->>NeighborJoining: build(distances)
   NeighborJoining-->>Pipeline: Tree

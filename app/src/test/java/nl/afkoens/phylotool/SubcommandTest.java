@@ -154,4 +154,64 @@ class SubcommandTest {
     Result r = run("align", "--help");
     assertTrue(r.out.contains("--gap-open") && r.out.contains("--gap-extend"), r.out);
   }
+
+  // --- Protein (story 11) ---
+
+  @Test
+  void msaDetectsProteinAndSaysSo() throws URISyntaxException {
+    Result r = run("msa", resource("/fasta/protein.fasta"));
+    assertEquals(0, r.code, r.err);
+    String[] lines = r.out.split("\n");
+    assertEquals(8, lines.length);
+    for (int i = 3; i < 8; i += 2) assertEquals(lines[1].length(), lines[i].length());
+    assertTrue(r.err.contains("alphabet: protein (detected"), r.err);
+  }
+
+  @Test
+  void forcingDnaOnProteinIsBadInput() throws URISyntaxException {
+    assertEquals(1, run("msa", "--alphabet", "dna", resource("/fasta/protein.fasta")).code);
+  }
+
+  @Test
+  void unknownAlphabetIsUsageError() throws URISyntaxException {
+    assertEquals(2, run("msa", "--alphabet", "rna", resource("/fasta/multi.fasta")).code);
+  }
+
+  @Test
+  void runOnProteinWritesNewickWithEveryId() throws URISyntaxException {
+    Result r = run("run", resource("/fasta/protein.fasta"));
+    assertEquals(0, r.code, r.err);
+    for (String id : new String[] {"human", "horse", "yeast", "wheat"}) assertTrue(r.out.contains(id + ":"), r.out);
+  }
+
+  @Test
+  void distanceOnAlignedProteinWritesPhylip() throws URISyntaxException {
+    Result r = run("distance", resource("/fasta/protein_aligned.fasta"));
+    assertEquals(0, r.code, r.err);
+    assertTrue(r.out.startsWith("4\n"), r.out);
+  }
+
+  @Test
+  void bootstrapOnAlignedProteinWritesSupport() throws URISyntaxException {
+    Result r = run("bootstrap", "--replicates", "10", resource("/fasta/protein_aligned.fasta"));
+    assertEquals(0, r.code, r.err);
+    assertTrue(r.out.endsWith(");\n"), r.out);
+  }
+
+  @Test
+  void localAlignmentWorksOnProteinWithDefaultGaps() throws URISyntaxException {
+    Result r = run("align", "--local", resource("/fasta/protein.fasta"));
+    assertEquals(0, r.code, r.err);
+    assertTrue(r.err.contains("score: "), r.err);
+  }
+
+  @Test
+  void dnaStderrHasNoAlphabetLine() throws URISyntaxException {
+    assertTrue(!run("msa", resource("/fasta/multi.fasta")).err.contains("alphabet"));
+  }
+
+  @Test
+  void helpListsTheAlphabetOption() {
+    assertTrue(run("msa", "--help").out.contains("--alphabet"));
+  }
 }

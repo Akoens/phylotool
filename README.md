@@ -1,6 +1,6 @@
 # phylotool
 
-phylotool is a command line tool that turns DNA sequences in FASTA format into a phylogenetic tree in Newick format: it aligns the sequences, computes evolutionary distances and builds a neighbour-joining tree. Every stage is also its own subcommand, so each step can be run, inspected and benchmarked on its own.
+phylotool is a command line tool that turns DNA or protein sequences in FASTA format into a phylogenetic tree in Newick format: it aligns the sequences, computes evolutionary distances and builds a neighbour-joining tree. Every stage is also its own subcommand, so each step can be run, inspected and benchmarked on its own.
 
 ## Requirements
 
@@ -77,20 +77,43 @@ $ phylotool bootstrap family8.aln.fasta --replicates 100 --seed 1
 
 The number after each closing parenthesis is the percentage of replicates that recovered that branch. The same seed gives the same values.
 
+### Protein
+
+Every subcommand that reads sequences also takes protein. `--alphabet auto` (the default) picks protein when a record holds one of the letters E, F, I, L, P or Q, which are never DNA, and says so on stderr. `--alphabet dna` or `--alphabet protein` forces the choice.
+
+```console
+$ phylotool run app/src/test/resources/fasta/protein.fasta
+alphabet: protein (detected; use --alphabet dna to force DNA)
+((human:0.000000,horse:0.000000):0.153402,yeast:0.298584,wheat:0.267812);
+$ phylotool run --alphabet dna app/src/test/resources/fasta/protein.fasta
+error: record human: invalid character 'E'
+```
+
+Protein alignments score with BLOSUM62, and protein distances use the Poisson correction. The gap defaults change with the alphabet:
+
+| | DNA | protein |
+|---|---|---|
+| `--gap-open` / `--gap-extend` | -2 / -2 | -11 / -1 |
+| `align --local` | -2 / -2 | -8 / -8 (Smith-Waterman needs linear gaps) |
+
+A value given on the command line always wins.
+
 ## Exit codes
 
 | Code | Meaning | Example |
 |------|---------|---------|
 | 0 | success | |
-| 1 | invalid input data | a character that is not DNA, a record without a sequence, distances that Jukes-Cantor cannot correct (saturated pairs) |
-| 2 | invalid usage | an unknown subcommand or option, a positive gap penalty, `--max-gap-fraction` outside 0 to 1 |
+| 1 | invalid input data | a character outside the alphabet, a record without a sequence, distances the model cannot correct (saturated pairs) |
+| 2 | invalid usage, or any other error | an unknown subcommand, option or `--alphabet` value, a positive gap penalty, `--max-gap-fraction` outside 0 to 1, an output file that cannot be written |
 
 ## Limits
 
-- DNA only. Accepted symbols are A, C, G, T or U (a file must not mix T and U), and the IUPAC ambiguity codes N, R, Y, S, W, K, M, B, D, H and V. Lowercase is accepted. Ambiguity codes score 0 in alignment and are left out of distances.
-- Jukes-Cantor is the only distance model, and neighbour joining the only tree method for the final tree.
+- DNA: A, C, G, T or U (a file must not mix T and U), and the IUPAC ambiguity codes N, R, Y, S, W, K, M, B, D, H and V. Ambiguity codes score 0 in alignment.
+- Protein: the 20 amino acids, plus B (D or N), Z (E or Q) and X (any). U, O, J and `*` are rejected. B, Z and X score with their own rows of BLOSUM62.
+- Lowercase is accepted. Ambiguity codes are left out of distances.
+- Detection only looks for E, F, I, L, P and Q: a protein made only of letters that are also DNA codes is read as DNA. Use `--alphabet protein` for it.
+- One distance model per alphabet (Jukes-Cantor for DNA, Poisson for protein), and neighbour joining is the only tree method for the final tree.
 - Size: `run` on 100 sequences of 5,000 bases took 194.50 s on a 6-core laptop ([docs/benchmark.md](docs/benchmark.md)). Memory for each pairwise alignment grows with length squared.
-- Protein sequences are not implemented.
 
 ## Data
 

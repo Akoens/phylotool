@@ -9,6 +9,24 @@ import nl.afkoens.phylotool.model.Sequence;
 
 public class FastaReader extends ReaderTemplate<List<Sequence>> {
 
+  private final Alphabet requested;
+  private Alphabet used;
+
+  /** Reads DNA. */
+  public FastaReader() {
+    this(Alphabet.DNA);
+  }
+
+  /** @param alphabet the alphabet to check against, or null to detect it from the records */
+  public FastaReader(Alphabet alphabet) {
+    this.requested = alphabet;
+  }
+
+  /** The alphabet the last read used: the requested one, or the detected one. */
+  public Alphabet alphabet() {
+    return used;
+  }
+
   @Override
   protected List<Sequence> parse(String raw) {
     return records(raw);
@@ -16,7 +34,8 @@ public class FastaReader extends ReaderTemplate<List<Sequence>> {
 
   @Override
   protected List<Sequence> validate(List<Sequence> parsed) {
-    return checkAlphabet(parsed, "U");
+    used = requested != null ? requested : Alphabet.detect(parsed);
+    return checkAlphabet(parsed, used, "");
   }
 
   /** Record structure shared with AlignedFastaReader: unique ids, uppercase residues, no empty record. */
@@ -50,19 +69,22 @@ public class FastaReader extends ReaderTemplate<List<Sequence>> {
   }
 
   /**
-   * Alphabet and the T/U rule shared with AlignedFastaReader; returns the records with U as T.
-   * Allowed are the DNA alphabet and the characters in extra.
+   * Alphabet and the T/U rule shared with AlignedFastaReader. Allowed are the alphabet and the
+   * characters in extra; for DNA also U, and the records come back with U as T.
    */
-  static List<Sequence> checkAlphabet(List<Sequence> seqs, String extra) {
+  static List<Sequence> checkAlphabet(List<Sequence> seqs, Alphabet alphabet, String extra) {
+    boolean dna = alphabet == Alphabet.DNA;
+    if (dna) extra += "U";
     boolean anyT = false, anyU = false;
     for (Sequence s : seqs) {
       for (char c : s.residues().toCharArray()) {
-        if (!Alphabet.DNA.contains(c) && extra.indexOf(c) < 0)
+        if (!alphabet.contains(c) && extra.indexOf(c) < 0)
           throw new InvalidInputException("record " + s.id() + ": invalid character '" + c + "'");
         anyT |= c == 'T';
         anyU |= c == 'U';
       }
     }
+    if (!dna) return seqs;
     if (anyT && anyU) throw new InvalidInputException("file mixes T and U");
 
     List<Sequence> out = new ArrayList<>();

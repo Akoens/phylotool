@@ -4,8 +4,8 @@
 
 ### 1.1 Description
 
-`phylotool` is a command line tool written in Java. It takes DNA sequences in
-FASTA format, aligns them (pairwise and multiple), computes evolutionary
+`phylotool` is a command line tool written in Java. It takes DNA or protein
+sequences in FASTA format, aligns them (pairwise and multiple), computes evolutionary
 distances and builds a phylogenetic tree, which it writes in Newick format.
 Every step is also available as its own subcommand, so each stage of the
 pipeline can be run, inspected and benchmarked separately.
@@ -66,8 +66,8 @@ nothing in Align changes.
 | no     | 8 Bootstrap support           |                                   |
 | no     | 11 Protein support            |                                   |
 
-Delivered after the MVP: stories 3 (local alignment), 4 (affine gap penalties)
-and 8 (bootstrap support). Story 11 (protein support) is not implemented.
+Delivered after the MVP: stories 3 (local alignment), 4 (affine gap penalties),
+8 (bootstrap support) and 11 (protein support).
 
 Out of the MVP on purpose: stories 3, 4, 8 and 11. All of them extend a
 working pipeline and none is needed for a first FASTA-to-tree result.
@@ -194,13 +194,26 @@ tool without reading the source.
 - AC: results go to stdout or `-o <file>`, errors to stderr.
 - AC: exit code 0 on success, 1 on invalid input data, 2 on invalid usage.
 
-**11. Protein support** (IO, Align, Distance) - post-MVP, not implemented
+**11. Protein support** (IO, Align, Distance, Cli) - post-MVP
 As a researcher, I want to analyse protein sequences, so that I can study
 distantly related genes where DNA is too diverged.
 
-- AC: protein is detected or set with an option.
-- AC: substitution matrix can be chosen (e.g. BLOSUM62).
-- AC: distance model suited to proteins (e.g. Poisson correction).
+- AC: protein is detected or set with an option (ADR-9). `--alphabet` takes
+  `auto` (the default), `dna` or `protein`, on every subcommand that reads
+  sequences. `auto` picks protein when a record holds E, F, I, L, P or Q, and
+  says so on stderr; it stays silent for DNA.
+- AC: the protein alphabet is the 20 amino acids with the ambiguity codes B
+  (D or N), Z (E or Q) and X (any). U, O, J and `*` are rejected. The T/U rule
+  of story 1 applies to DNA only.
+- AC: protein alignments score with BLOSUM62, including its rows for B, Z
+  and X.
+- AC: the default gap penalties follow the alphabet: -11 / -1 for protein
+  (BLAST's standard with BLOSUM62), and -8 / -8 for a local protein
+  alignment, because Smith-Waterman needs linear gaps. DNA keeps -2 / -2. A
+  value given on the command line always wins.
+- AC: protein distances use the Poisson correction, d = -ln(1 - p),
+  saturated when every compared site differs.
+- AC: DNA output does not change (`GoldenTest`).
 
 ### 2.2 Non-functional requirements
 
@@ -220,7 +233,9 @@ distantly related genes where DNA is too diverged.
   documented rather than worked around. The benchmark (5.2) measures the
   runtime growth.
 - **Extensibility:** protein support (story 11) must not change the Align
-  package (ADR-1).
+  algorithms (ADR-1). This held: protein added `Blosum62` and
+  `ScoringMatrix.of` to Align, and `NeedlemanWunsch`, `Gotoh`,
+  `SmithWaterman` and `ColumnScores` did not change.
 - **Maintainability:** every story has tests written before its code (ADR-3).
 
 ## 3. Architecture
@@ -239,18 +254,18 @@ One package per component, under `nl.afkoens.phylotool`:
 1. `cli`: `App` (the top-level command), one subcommand class per stage
    (`AlignCommand`, `MsaCommand`, `DistanceCommand`, `TreeCommand`,
    `BootstrapCommand`, `RunCommand`), and the shared options `OutputOption`,
-   `GapOptions` and `MaxGapFractionOption`.
+   `GapOptions`, `MaxGapFractionOption` and `AlphabetOption`.
 2. `model`: the immutable data types every component shares: `Sequence`,
    `Alphabet`, `Alignment`, `DistanceMatrix`, `Tree` (which writes Newick),
    and `InvalidInputException` for bad input data.
 3. `io`: `ReaderTemplate` with `FastaReader`, `AlignedFastaReader` and
    `PhylipReader`; `Writers` for aligned FASTA and PHYLIP.
-4. `align`: `ScoringMatrix` with `MatchMismatch`; `GapPenalty` with
+4. `align`: `ScoringMatrix` with `MatchMismatch` and `Blosum62`; `GapPenalty` with
    `LinearGap` and `AffineGap`; `ProfileAligner` with `NeedlemanWunsch` and
    `Gotoh`; `SmithWaterman`; `ColumnScores`, the profile column scores both
    global aligners share.
 5. `msa`: `ProgressiveAligner`.
-6. `distance`: `DistanceModel` with `JukesCantor`, and `DistanceCalculator`
+6. `distance`: `DistanceModel` with `JukesCantor` and `Poisson`, and `DistanceCalculator`
    with the gap-column filter.
 7. `tree`: `Upgma` and `NeighborJoining`.
 8. `bootstrap`: `Bootstrap` (column resampling) and `Splits` (split
@@ -274,8 +289,8 @@ Architectural decisions are kept here as they are made.
 **ADR-1: DNA first, protein later, scoring matrix from the start.**
 Decision: the MVP supports DNA only. Alignment is scored through a
 `ScoringMatrix` over an `Alphabet` abstraction in Model. Consequence: protein
-(story 11) adds an alphabet, a matrix and a distance model, and does not change
-the Align algorithms. An `Alphabet` carries its own ambiguity codes, because
+(story 11) added an alphabet (`Alphabet.PROTEIN`), a matrix (`Blosum62`) and a
+distance model (`Poisson`), and did not change the Align algorithms. An `Alphabet` carries its own ambiguity codes, because
 the IUPAC codes for protein differ from those for DNA.
 
 **ADR-2: picoCLI for the command line.**
@@ -337,6 +352,19 @@ expected. Keeping the classes apart also lets each one be tested on its own
 (for example `GotohTest` checks that `Gotoh` with equal gap values gives the
 same score as `NeedlemanWunsch`).
 
+**ADR-9: alphabet detection with an override.**
+Decision: `--alphabet auto|dna|protein`, default `auto`. Detection picks
+protein when any record holds one of E, F, I, L, P or Q: these letters are
+amino acids but never DNA bases or IUPAC nucleotide codes. A detected protein
+is reported on stderr. The readers take the alphabet, or `null` to detect it,
+and report which one they used. Alternatives considered: a `--protein` flag
+only, which makes every protein run longer to type, and detection only, which
+gives no way out when it guesses wrong. Consequence: a DNA file with a typo
+such as X stays DNA and is rejected as before; a protein made only of letters
+that are also DNA codes is read as DNA unless `--alphabet protein` is given.
+Each `DistanceModel` names its alphabet, so the ambiguity codes left out of
+distances always match the model.
+
 ### 3.4 UML
 
 Find the diagrams as a Mermaid file in [docs/uml.md](uml.md), since GitHub
@@ -377,15 +405,18 @@ has `-h`/`--help` and `-V`/`--version`.
 
 | Subcommand | Input | Output | Options (default) |
 |------------|-------|--------|-------------------|
-| `run` | DNA FASTA | Newick | `--alignment-out <file>`, `--matrix-out <file>`, `--max-gap-fraction` (1.0), `--gap-open` (-2), `--gap-extend` (-2), `--bootstrap` (0, none), `--seed` (1) |
-| `align` | DNA FASTA, first two records | aligned FASTA of 2 records; `score:` on stderr, plus `start:` with `--local` | `--gap-open` (-2), `--gap-extend` (-2), `--local` |
-| `msa` | DNA FASTA | aligned FASTA in input order | `--gap-open` (-2), `--gap-extend` (-2) |
-| `distance` | aligned FASTA | PHYLIP distance matrix (Jukes-Cantor) | `--max-gap-fraction` (1.0) |
+| `run` | DNA or protein FASTA | Newick | `--alignment-out <file>`, `--matrix-out <file>`, `--max-gap-fraction` (1.0), `--gap-open`, `--gap-extend`, `--alphabet` (auto), `--bootstrap` (0, none), `--seed` (1) |
+| `align` | DNA or protein FASTA, first two records | aligned FASTA of 2 records; `score:` on stderr, plus `start:` with `--local` | `--gap-open`, `--gap-extend`, `--alphabet` (auto), `--local` |
+| `msa` | DNA or protein FASTA | aligned FASTA in input order | `--gap-open`, `--gap-extend`, `--alphabet` (auto) |
+| `distance` | aligned FASTA | PHYLIP distance matrix (Jukes-Cantor for DNA, Poisson for protein) | `--max-gap-fraction` (1.0), `--alphabet` (auto) |
 | `tree` | PHYLIP distance matrix | Newick (neighbour joining) | none |
-| `bootstrap` | aligned FASTA | Newick with support values | `--replicates` (100), `--seed` (1), `--max-gap-fraction` (1.0) |
+| `bootstrap` | aligned FASTA | Newick with support values | `--replicates` (100), `--seed` (1), `--max-gap-fraction` (1.0), `--alphabet` (auto) |
+
+Gap defaults: -2 / -2 for DNA; -11 / -1 for protein, and -8 / -8 for
+`align --local` on protein (story 11).
 
 Exit codes: 0 on success; 1 on invalid input data (`InvalidInputException`,
-for example a character that is not DNA or saturated distances); 2 on invalid
+for example a character outside the alphabet or saturated distances); 2 on invalid
 usage (picoCLI's `ParameterException`, for example an unknown option, a
 positive gap penalty or `--max-gap-fraction` outside 0 to 1) and on any other
 error, such as an output file that cannot be written.
@@ -401,8 +432,9 @@ differ from `run` in the 6th decimal; the topology is the same.
 - Tests are derived from the acceptance criteria and written before the
   implementation (ADR-3). The JUnit test classes under `app/src/test/java`:
   `FastaReaderTest`, `AlignedFastaReaderTest` and `PhylipReaderTest` (IO);
-  `ScoringTest`, `GotohTest`, `SmithWatermanTest` and `ColumnScoresTest`
-  (Align); `DistanceTest`;
+  `ScoringTest`, `GotohTest`, `SmithWatermanTest`, `ColumnScoresTest` and
+  `Blosum62Test` (Align); `AlphabetTest` (Model); `DistanceTest` and
+  `PoissonTest`;
   `BootstrapTest`; `PipelineTest` and `PipelineRunTest` (the stages and
   Pipeline); `SubcommandTest` (every subcommand, options and exit codes);
   `GoldenTest`; and `RealDataTest` (the pipeline on a real 16S set).
@@ -444,8 +476,8 @@ region of two sequences is found instead of the full-length alignment.
 
 **Scoring matrix**
 A table giving the score for aligning each pair of symbols. For DNA it is a
-4x4 match/mismatch table (`MatchMismatch`); protein would use BLOSUM62
-(story 11, not implemented). `ScoringMatrix` in Align.
+4x4 match/mismatch table (`MatchMismatch`); protein uses BLOSUM62
+(`Blosum62`). `ScoringMatrix` in Align.
 
 **Sequence Profiles**
 A column-wise summary of an alignment: for each position, how often each symbol
@@ -480,6 +512,17 @@ unrooted tree.
 A DNA substitution model in which every base changes to every other at the same
 rate. Distance d = -3/4 ln(1 - 4p/3) for p the fraction of differing sites.
 Undefined for p >= 0.75 (saturation).
+
+**BLOSUM62**
+A protein substitution matrix (Henikoff and Henikoff 1992): log-odds scores
+for each amino acid pair, counted in conserved blocks of proteins with at most
+62 % identity. Identical rare residues score high (W/W 11), common or similar
+swaps score near 0. `Blosum62` in Align.
+
+**Poisson correction**
+A protein distance that corrects the fraction of differing sites p for
+multiple substitutions at one site: d = -ln(1 - p). Undefined for p = 1
+(saturation). `Poisson` in Distance.
 
 **Newick**
 A text format for trees using nested parentheses, e.g. `(A:0.1,B:0.2,C:0.3);`.

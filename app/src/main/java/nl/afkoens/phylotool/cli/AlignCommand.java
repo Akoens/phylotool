@@ -7,12 +7,13 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 
 import nl.afkoens.phylotool.align.GapPenalty;
-import nl.afkoens.phylotool.align.MatchMismatch;
 import nl.afkoens.phylotool.align.ProfileAligner;
+import nl.afkoens.phylotool.align.ScoringMatrix;
 import nl.afkoens.phylotool.align.SmithWaterman;
 import nl.afkoens.phylotool.io.FastaReader;
 import nl.afkoens.phylotool.io.Writers;
 import nl.afkoens.phylotool.model.Alignment;
+import nl.afkoens.phylotool.model.Alphabet;
 import nl.afkoens.phylotool.model.Sequence;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -25,30 +26,33 @@ import picocli.CommandLine.Spec;
 @Command(name = "align", mixinStandardHelpOptions = true,
     description = "Align the first two records of a FASTA file, write aligned FASTA. Global by default (Needleman-Wunsch, or Gotoh for affine gaps); --local for Smith-Waterman.")
 class AlignCommand implements Callable<Integer> {
-  @Parameters(index = "0", description = "DNA FASTA file") Path input;
+  @Parameters(index = "0", description = "DNA or protein FASTA file") Path input;
   @Mixin OutputOption output;
   @Mixin GapOptions gaps;
+  @Mixin AlphabetOption alphabet;
   @Option(names = "--local", description = "local alignment (Smith-Waterman): the best-scoring region only")
   boolean local;
   @Spec CommandSpec spec;
 
   @Override
   public Integer call() throws IOException {
-    List<Sequence> seqs = Sequence.requireAtLeastTwo(new FastaReader().read(input));
+    FastaReader reader = new FastaReader(alphabet.fixed());
+    List<Sequence> seqs = Sequence.requireAtLeastTwo(reader.read(input));
+    alphabet.report(reader.alphabet());
     Sequence a = seqs.get(0), b = seqs.get(1);
-    if (local) return local(a, b);
-    ProfileAligner.Result r = gaps.aligner().align(a.residues(), b.residues());
+    if (local) return local(a, b, reader.alphabet());
+    ProfileAligner.Result r = gaps.aligner(reader.alphabet()).align(a.residues(), b.residues());
 
     output.write(Writers.fasta(new Alignment(List.of(a.id(), b.id()), r.rows())));
     System.err.println("score: " + String.format(Locale.ROOT, "%.6f", r.score()));
     return 0;
   }
 
-  private Integer local(Sequence a, Sequence b) throws IOException {
-    GapPenalty gap = gaps.penalty();
+  private Integer local(Sequence a, Sequence b, Alphabet alphabet) throws IOException {
+    GapPenalty gap = gaps.penalty(alphabet, true);
     if (gap.open() != gap.extend())
       throw new ParameterException(spec.commandLine(), "--local needs linear gaps: give --gap-open and --gap-extend the same value");
-    SmithWaterman.Result r = new SmithWaterman(MatchMismatch.dnaDefault(), gap).align(a.residues(), b.residues());
+    SmithWaterman.Result r = new SmithWaterman(ScoringMatrix.of(alphabet), gap).align(a.residues(), b.residues());
 
     output.write(Writers.fasta(new Alignment(List.of(a.id(), b.id()), List.of(r.rowA(), r.rowB()))));
     System.err.println("score: " + String.format(Locale.ROOT, "%.6f", r.score()));

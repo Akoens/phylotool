@@ -23,13 +23,14 @@ public class DistanceCalculator {
     int n = rows.size();
     double[][] d = new double[n][n];
     List<String> saturated = new ArrayList<>();
+    Alphabet alphabet = model.alphabet();
     for (int i = 0; i < n; i++)
       for (int j = i + 1; j < n; j++) {
         String a = rows.get(i), b = rows.get(j);
         int compared = 0, diff = 0;
         for (int c = 0; c < a.length(); c++) {
           char x = a.charAt(c), y = b.charAt(c);
-          if (x == '-' || y == '-' || Alphabet.DNA.isAmbiguous(x) || Alphabet.DNA.isAmbiguous(y)) continue;
+          if (x == '-' || y == '-' || alphabet.isAmbiguous(x) || alphabet.isAmbiguous(y)) continue;
           compared++;
           if (x != y) diff++;
         }

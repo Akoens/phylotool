@@ -7,9 +7,10 @@ import java.util.function.Function;
 
 import nl.afkoens.phylotool.bootstrap.Bootstrap;
 import nl.afkoens.phylotool.distance.DistanceCalculator;
-import nl.afkoens.phylotool.distance.JukesCantor;
+import nl.afkoens.phylotool.distance.DistanceModel;
 import nl.afkoens.phylotool.io.AlignedFastaReader;
 import nl.afkoens.phylotool.model.Alignment;
+import nl.afkoens.phylotool.model.Alphabet;
 import nl.afkoens.phylotool.model.Tree;
 import nl.afkoens.phylotool.tree.NeighborJoining;
 import picocli.CommandLine.Command;
@@ -23,7 +24,7 @@ import picocli.CommandLine.Spec;
 @Command(name = "bootstrap", mixinStandardHelpOptions = true,
     description = "Build a neighbour-joining tree from an aligned FASTA file, write Newick with bootstrap support values.")
 class BootstrapCommand implements Callable<Integer> {
-  @Parameters(index = "0", description = "aligned DNA FASTA file") Path input;
+  @Parameters(index = "0", description = "aligned DNA or protein FASTA file") Path input;
   @Mixin OutputOption output;
   @Option(names = "--replicates", defaultValue = "100",
       description = "number of bootstrap replicates (default: ${DEFAULT-VALUE})")
@@ -31,25 +32,30 @@ class BootstrapCommand implements Callable<Integer> {
   @Option(names = "--seed", defaultValue = "1", description = "seed for the column resampling (default: ${DEFAULT-VALUE})")
   long seed;
   @Mixin MaxGapFractionOption gapFraction;
+  @Mixin AlphabetOption alphabet;
   @Spec CommandSpec spec;
 
   @Override
   public Integer call() throws IOException {
     if (replicates < 1) throw new ParameterException(spec.commandLine(), "--replicates must be at least 1");
     double maxGapFraction = gapFraction.value();
-    Alignment aln = new AlignedFastaReader().read(input);
-    output.write(annotate(aln, treeBuilder(maxGapFraction).apply(aln), replicates, seed, maxGapFraction).toNewick());
+    AlignedFastaReader reader = new AlignedFastaReader(alphabet.fixed());
+    Alignment aln = reader.read(input);
+    alphabet.report(reader.alphabet());
+    Function<Alignment, Tree> builder = treeBuilder(maxGapFraction, reader.alphabet());
+    output.write(annotate(aln, builder.apply(aln), replicates, seed, builder).toNewick());
     return 0;
   }
 
-  /** Neighbour joining on Jukes-Cantor distances: the tree that run and bootstrap build. */
-  static Function<Alignment, Tree> treeBuilder(double maxGapFraction) {
-    return aln -> NeighborJoining.build(new DistanceCalculator(new JukesCantor()).compute(aln, maxGapFraction));
+  /** Neighbour joining on Jukes-Cantor (DNA) or Poisson (protein) distances: the tree run and bootstrap build. */
+  static Function<Alignment, Tree> treeBuilder(double maxGapFraction, Alphabet alphabet) {
+    DistanceCalculator calculator = new DistanceCalculator(DistanceModel.of(alphabet));
+    return aln -> NeighborJoining.build(calculator.compute(aln, maxGapFraction));
   }
 
   /** Writes support values on the original tree; skipped replicates are reported on stderr. */
-  static Tree annotate(Alignment aln, Tree original, int replicates, long seed, double maxGapFraction) {
-    Bootstrap bootstrap = new Bootstrap(treeBuilder(maxGapFraction), replicates, seed);
+  static Tree annotate(Alignment aln, Tree original, int replicates, long seed, Function<Alignment, Tree> builder) {
+    Bootstrap bootstrap = new Bootstrap(builder, replicates, seed);
     Tree tree = bootstrap.annotate(aln, original);
     if (bootstrap.skipped() > 0)
       System.err.println("skipped " + bootstrap.skipped() + " of " + replicates + " replicates (saturated)");

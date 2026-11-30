@@ -10,6 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import nl.afkoens.phylotool.model.Alphabet;
 import nl.afkoens.phylotool.model.InvalidInputException;
 import nl.afkoens.phylotool.model.Sequence;
 
@@ -139,5 +140,37 @@ class FastaReaderTest {
   @Test
   void mixedTAndUIsRejected() throws URISyntaxException {
     rejected("mixed_tu.fasta");
+  }
+
+  // --- Protein ---
+
+  @Test
+  void proteinIsReadWithTheProteinAlphabet() throws URISyntaxException {
+    List<Sequence> seqs = new FastaReader(Alphabet.PROTEIN).read(resource("protein.fasta"));
+    assertEquals(4, seqs.size());
+    assertTrue(seqs.get(3).residues().endsWith("X"));
+  }
+
+  @Test
+  void autoDetectionPicksProteinOrDna() throws URISyntaxException {
+    var reader = new FastaReader(null);
+    reader.read(resource("protein.fasta"));
+    assertEquals(Alphabet.PROTEIN, reader.alphabet());
+    reader.read(resource("multi.fasta"));
+    assertEquals(Alphabet.DNA, reader.alphabet());
+  }
+
+  @Test
+  void autoDetectionStillRejectsDnaWithATypo() throws URISyntaxException {
+    String message = assertThrows(InvalidInputException.class,
+        () -> new FastaReader(null).read(resource("invalid_char.fasta"))).getMessage();
+    assertTrue(message.contains("seq2") && message.contains("'X'"), message);
+  }
+
+  @Test
+  void proteinWithUIsRejected() {
+    String message = assertThrows(InvalidInputException.class,
+        () -> new FastaReader(Alphabet.PROTEIN).read(resource("protein_with_u.fasta"))).getMessage();
+    assertTrue(message.contains("seleno") && message.contains("'U'"), message);
   }
 }
