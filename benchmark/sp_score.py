@@ -23,6 +23,25 @@ def read_fasta(path):
     return {k: "".join(v) for k, v in records.items()}
 
 
+def read_msf(path):
+    """Returns {name: row} of a GCG MSF alignment (as in BAliBASE), uppercase, with '.' and '~' as '-'.
+
+    The header lists the names on 'Name:' lines and ends at the '//' line. After it come blocks
+    of 'name residues residues ...' lines, with the residues split into groups by spaces.
+    """
+    rows, in_body = {}, False
+    with open(path) as f:
+        for line in f:
+            words = line.split()
+            if not in_body:
+                if words[:1] == ["Name:"]:
+                    rows[words[1]] = []
+                in_body = words[:1] == ["//"]
+            elif words and words[0] in rows:
+                rows[words[0]].append("".join(words[1:]))
+    return {k: "".join(v).upper().replace(".", "-").replace("~", "-") for k, v in rows.items()}
+
+
 def _residue_columns(row):
     """The column of each residue of a gapped row, in residue order."""
     return [c for c, ch in enumerate(row) if ch != "-"]

@@ -9,10 +9,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import nl.afkoens.phylotool.cli.App;
 
-/** Runs the whole pipeline on real 16S rRNA genes from data/ (tests run with app/ as working directory). */
+/** Runs the whole pipeline on every real dataset in data/ (tests run with app/ as working directory). */
 class RealDataTest {
 
   // Six bacteria from GenBank; the Staphylococcus record holds the IUPAC code Y.
@@ -30,10 +32,13 @@ class RealDataTest {
       assertTrue(tree.contains(id + ":"), id + " missing in " + tree);
   }
 
-  // Cytochrome c from 20 species (UniProt Swiss-Prot), the classic protein phylogeny.
-  @Test
-  void cytochromeCProteinSetGivesTreeWithEveryId(@TempDir Path dir) throws Exception {
-    Path fasta = Path.of("../data/cytochrome_c.fasta");
+  // The other sets in data/: 16S rRNA from NCBI RefSeq (23 sequences, DNA), and from UniProt
+  // Swiss-Prot cytochrome c from 20 species (the classic protein phylogeny, about 105 residues) and
+  // CFTR from 6 vertebrates (about 1,480 residues).
+  @ParameterizedTest
+  @CsvSource({"bacteria_16s.fasta, 23", "cytochrome_c.fasta, 20", "cftr_6species.fasta, 6"})
+  void dataSetGivesTreeWithEveryId(String file, int count, @TempDir Path dir) throws Exception {
+    Path fasta = Path.of("../data", file);
     Path nwk = dir.resolve("out.nwk");
 
     int code = App.commandLine().execute("run", fasta.toString(), "-o", nwk.toString());
@@ -42,7 +47,7 @@ class RealDataTest {
     String tree = Files.readString(nwk);
     List<String> ids = Files.readAllLines(fasta).stream()
         .filter(l -> l.startsWith(">")).map(l -> l.substring(1).split("\\s+")[0]).toList();
-    assertEquals(20, ids.size());
+    assertEquals(count, ids.size());
     for (String id : ids) assertTrue(tree.contains(id + ":"), id + " missing in " + tree);
   }
 }

@@ -106,10 +106,28 @@ def growth_table(rows):
     return _table(["stage", f"vs length at {taxa_max} taxa", f"vs taxa at {length_max} bases"], out)
 
 
+def balibase_table(rows):
+    """Per BAliBASE reference set: count, mean SP and time for both tools, and how often phylotool
+    scores at least as well as MAFFT."""
+    groups = defaultdict(list)
+    for r in rows:
+        if r["dataset"] == "balibase" and r["status"] == "ok":
+            groups[r["seed"].split("/")[0]].append(r)
+    out = []
+    for ref, group in sorted(groups.items()):
+        both = [r for r in group if r["sp_mafft"]]
+        out.append([ref, len(group), _cell(_mean(r["sp_phylotool"] for r in group), 4),
+                    _cell(_mean(r["sp_mafft"] for r in group), 4) if both else NOT_INSTALLED,
+                    _cell(_mean(r["t_msa"] for r in group), 3), _cell(_mean(r["t_mafft"] for r in group), 3),
+                    sum(float(r["sp_phylotool"]) >= float(r["sp_mafft"]) for r in both)])
+    return _table(["reference", "sets", "SP phylotool", "SP MAFFT", "msa (s)", "MAFFT (s)",
+                   "sets phylotool >= MAFFT"], out)
+
+
 def real_table(rows):
     out = []
     for r in rows:
-        if r["dataset"] == "simulated":
+        if r["dataset"] in ("simulated", "balibase"):
             continue
         most = 2 * (int(r["taxa"]) - 3)
         vs = r["rf_phylotool_vs_iqtree"]
@@ -130,6 +148,7 @@ def report(rows):
         "### Tree accuracy (mean RF / max)", tree_table(rows),
         "### Speed (mean seconds)", speed_table(rows),
         "### Growth (exponent of time against size)", growth_table(rows),
+        "### Alignment accuracy on BAliBASE (real proteins)", balibase_table(rows),
         "### Real data", real_table(rows),
         "### Failed rows", failed_text,
     ]) + "\n"

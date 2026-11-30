@@ -120,6 +120,7 @@ A value given on the command line always wins.
 - `data/bacteria_16s.fasta`: 23 16S rRNA sequences (20 bacteria and 3 archaea) from NCBI RefSeq Targeted Loci, downloaded by `benchmark/fetch_16s.py`.
 - `data/bacteria_16s_2.fasta`: 6 GenBank 16S rRNA genes (*E. coli*, *P. aeruginosa*, three *Bacillus* species and *S. aureus*), added by hand. The *S. aureus* record holds the IUPAC code Y.
 - `data/cytochrome_c.fasta`: cytochrome c protein from 20 species (mammals, birds, reptiles, a frog, a fish, a fly, two fungi and three plants) from UniProt Swiss-Prot, downloaded by `python3 benchmark/fetch_cytc.py > data/cytochrome_c.fasta`.
+- `data/cftr_6species.fasta`: CFTR protein (about 1,480 residues) from 6 vertebrates (human, mouse, cow, *Xenopus*, zebrafish and spiny dogfish) from UniProt Swiss-Prot, downloaded by `python3 benchmark/fetch_cftr.py > data/cftr_6species.fasta`.
 
 ## Benchmark
 
@@ -129,6 +130,13 @@ A value given on the command line always wins.
 python3 -m unittest discover -s benchmark -p 'test_*.py'
 python3 benchmark/bench.py --phylotool app/build/install/phylotool/bin/phylotool --grid small --out small.csv
 python3 benchmark/report.py small.csv
+```
+
+The simulated families have a known true alignment and tree, so they measure accuracy. Real data shows what phylotool does outside the simulator: the files in `data/`, and the BAliBASE 3.0 reference alignments of real proteins, which are downloaded first and not stored in the repository:
+
+```bash
+python3 benchmark/fetch_balibase.py
+python3 benchmark/bench.py --phylotool app/build/install/phylotool/bin/phylotool --grid none --balibase all --out real.csv
 ```
 
 ## Documentation

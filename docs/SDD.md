@@ -136,6 +136,8 @@ compare a whole gene family at once.
   (ADR-4).
 - AC: quality is checked on simulated DNA families with a known true
   alignment (sum-of-pairs score against the truth, section 5.2).
+- AC: behaviour on real proteins is checked against the BAliBASE 3.0
+  reference alignments (section 5.2).
 
 **6. Distance matrix** (Distance)
 As a researcher, I want pairwise evolutionary distances computed from an
@@ -323,14 +325,20 @@ its structure, validate its content. `FastaReader`, `AlignedFastaReader` and
 missing file the same way, and a new format is one subclass.
 
 **ADR-7: benchmark kit in standard-library Python.**
-Decision: the benchmark simulates DNA families with a known true alignment and
-tree, scores phylotool against that truth, and adds the real sets in `data/`
-(two 16S rRNA sets and one cytochrome c protein set) for timing and a sanity
-check. It uses only the Python standard
-library. Alternative considered: a Java benchmark harness, which would not
-need Python but makes calling MAFFT and IQ-TREE and writing CSV more work.
-Consequence: accuracy numbers come from simulated data only, because only
-there the truth is known.
+Decision: the benchmark uses two kinds of data, each for its own job.
+Simulated DNA families (`benchmark/simulate.py`) have a known true alignment
+and tree, so they are used wherever a known right answer is needed: accuracy
+against the truth and growth with size. Real data shows what phylotool can do
+and finds holes and unexpected bugs: the BAliBASE 3.0 reference alignments
+(Thompson et al., 2005) for alignments of real proteins, and every officially
+sourced set in `data/` (two 16S rRNA sets, cytochrome c and CFTR) for timing
+and a comparison with IQ-TREE. `data/` holds only officially sourced data.
+The kit uses only the Python standard library. Alternatives considered: a
+Java benchmark harness, which would not need Python but makes calling MAFFT
+and IQ-TREE and writing CSV more work; and real data only, which has no known
+true tree. Consequence: simulated and real results are reported apart; the
+BAliBASE files are downloaded by `benchmark/fetch_balibase.py` and not stored
+in the repository.
 
 **ADR-8: Gotoh as a separate aligner behind `ProfileAligner`.**
 Decision: affine gaps get their own `Gotoh` class with three states per cell.
@@ -490,6 +498,9 @@ differ from `run` in the 6th decimal; the topology is the same.
 - **Real data:** time every set in `data/`, DNA and protein, and compare its
   tree with IQ-TREE's under the same model (Jukes-Cantor for DNA, Poisson for
   protein).
+- **Real proteins:** align the 217 BAliBASE 3.0 reference sets with phylotool
+  and MAFFT, and score both with the SP score against the curated reference
+  alignment (all columns; the official `bali_score` only scores core blocks).
 
 The measured results are in [docs/benchmark.md](benchmark.md).
 
@@ -670,7 +681,9 @@ Thompson, J. D., Koehl, P., Ripp, R., & Poch, O. (2005). BAliBASE 3.0: Latest
 developments of the multiple sequence alignment benchmark. *Proteins:
 Structure, Function, and Bioinformatics, 61*(1), 127–136.
 https://doi.org/10.1002/prot.20527
-(Reference alignments for the MSA benchmark: <https://bigest-icube.fr/balibase/BAliBASE_R9/>.)
+(Reference alignments for the benchmark: BAliBASE 3.0, reference sets 1 to 5,
+`BAliBASE_R1-5.tar.gz` from <https://bigest-icube.fr/balibase/BalibaseDownload/>,
+downloaded by `benchmark/fetch_balibase.py`.)
 
 ### Software
 

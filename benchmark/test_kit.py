@@ -88,6 +88,44 @@ class SimulateTest(unittest.TestCase):
             self.assertTrue(any("-" in row for row in aln.values()), "indel rate 0.5 should leave gaps")
 
 
+class MsfTest(unittest.TestCase):
+
+    MSF = """PileUp
+
+   MSF:   14  Type: P    Check:  9113   ..
+
+ Name: seq1 oo  Len:   14  Check:  1844  Weight:  10.0
+ Name: seq_2 oo  Len:   14  Check:  3668  Weight:  10.0
+
+//
+
+seq1        KKPRG..SSY AF
+seq_2       dr~KRPMNAF IV
+
+seq1        FV
+seq_2       WS
+"""
+
+    def test_blocks_are_joined_and_gaps_become_dashes(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x.msf")
+            with open(path, "w") as f:
+                f.write(self.MSF)
+            self.assertEqual({"seq1": "KKPRG--SSYAFFV", "seq_2": "DR-KRPMNAFIVWS"}, sp_score.read_msf(path))
+
+
+class BalibaseSetsTest(unittest.TestCase):
+
+    def test_truncated_sets_are_used_where_they_exist(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("RV11/BB11001", "RV11/BBS11001", "RV40/BB40001"):
+                os.makedirs(os.path.join(d, os.path.dirname(name)), exist_ok=True)
+                for ext in (".tfa", ".msf"):
+                    open(os.path.join(d, name + ext), "w").close()
+            names = [name for name, _, _ in bench.balibase_sets(d, ["RV11", "RV40"])]
+            self.assertEqual(["RV11/BBS11001", "RV40/BB40001"], names)
+
+
 class ReportTest(unittest.TestCase):
 
     @staticmethod
@@ -104,6 +142,23 @@ class ReportTest(unittest.TestCase):
     def test_missing_mafft_is_reported_as_not_installed(self):
         table = report.accuracy_table([self.row(1, 0.8), self.row(2, 0.6)])
         self.assertIn("not installed", table)
+
+    @staticmethod
+    def bali(name, sp, sp_mafft):
+        return {"dataset": "balibase", "taxa": "4", "length": "100", "seed": name, "status": "ok",
+                "t_msa": "0.5", "t_distance": "", "t_tree": "", "t_run": "", "sp_phylotool": str(sp),
+                "rf_phylotool": "", "t_mafft": "0.1", "sp_mafft": str(sp_mafft), "t_iqtree": "", "rf_iqtree": "",
+                "rf_phylotool_vs_iqtree": ""}
+
+    def test_balibase_table_has_one_line_per_reference_set(self):
+        rows = [self.bali("RV11/BBS11001", 0.8, 0.9), self.bali("RV11/BBS11002", 0.6, 0.5),
+                self.bali("RV12/BBS12001", 0.9, 0.9), self.row(1, 0.8)]
+        table = report.balibase_table(rows)
+        self.assertRegex(table, r"\| RV11 \| 2 \| 0\.7000 \| 0\.7000 \| .* \| 1 \|")
+        self.assertRegex(table, r"\| RV12 \| 1 \| 0\.9000 \| 0\.9000 \| .* \| 1 \|")
+
+    def test_real_data_table_leaves_out_balibase(self):
+        self.assertNotIn("balibase", report.real_table([self.bali("RV11/BBS11001", 0.8, 0.9)]))
 
     def test_growth_exponent_of_quadratic_times_is_two(self):
         self.assertAlmostEqual(2.0, report.growth_exponent([500, 1000, 2000], [1, 4, 16]))

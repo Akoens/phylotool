@@ -8,7 +8,12 @@ Every FASTA file in data/ gets one extra row: timings and tool comparisons, no t
 file is compared with IQ-TREE under the Poisson model, a DNA file under Jukes-Cantor, so both tools
 use the same model as phylotool. --grid none runs only the files in data/.
 
-Usage: python3 benchmark/bench.py --phylotool PATH --grid small|full|none --out FILE.csv
+--balibase RV11,RV12,... (or all) adds one row per BAliBASE 3.0 reference set (Thompson et al.,
+2005): phylotool msa and MAFFT on the unaligned sequences, both scored with the SP score against the
+curated reference alignment. Run benchmark/fetch_balibase.py first. The simulated grid has a known
+truth; BAliBASE and data/ are real data, to see what phylotool does with it and to find holes.
+
+Usage: python3 benchmark/bench.py --phylotool PATH --grid small|full|none [--balibase all] --out FILE.csv
 """
 import argparse
 import csv
@@ -16,6 +21,7 @@ import glob
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 import rf
@@ -24,11 +30,14 @@ import sp_score
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "..", "data")
+BALIBASE_DIR = os.path.join(HERE, "work", "balibase", "bb3_release")
+BALIBASE_REFS = ["RV11", "RV12", "RV20", "RV30", "RV40", "RV50"]
 COLUMNS = ["dataset", "taxa", "length", "seed", "status", "t_msa", "t_distance", "t_tree", "t_run",
            "sp_phylotool", "rf_phylotool", "t_mafft", "sp_mafft", "t_iqtree", "rf_iqtree",
            "rf_phylotool_vs_iqtree"]
 
 GRIDS = {
+    "none": [],
     "small": [(taxa, length, 1) for taxa in (5, 10) for length in (200, 500)],
     "none": [],
     "full": [(taxa, length, seed) for taxa in (10, 20, 40, 80) for length in (500, 1000, 2000)
@@ -104,10 +113,47 @@ def bench(phylotool, seqs, work, row, truth_aln=None, truth_tree=None):
     return row
 
 
+def balibase_sets(root, refs):
+    """(name, tfa, msf) per test. The truncated BBS files where a reference has them, else the
+    full-length BB files (RV40 has no BBS files on purpose: it tests terminal extensions)."""
+    out = []
+    for ref in refs:
+        tfas = sorted(glob.glob(os.path.join(root, ref, "BBS*.tfa"))) or sorted(glob.glob(os.path.join(root, ref, "BB*.tfa")))
+        for tfa in tfas:
+            name = os.path.splitext(os.path.basename(tfa))[0]
+            out.append((f"{ref}/{name}", tfa, os.path.splitext(tfa)[0] + ".msf"))
+    return out
+
+
+def bench_balibase(phylotool, name, tfa, msf, work):
+    """One row for one BAliBASE set: time and SP score of phylotool msa and of MAFFT."""
+    os.makedirs(work, exist_ok=True)
+    seqs = sp_score.read_fasta(tfa)
+    row = {"dataset": "balibase", "seed": name, "taxa": len(seqs), "length": max(map(len, seqs.values()))}
+    reference = sp_score.read_msf(msf)
+    aln = os.path.join(work, "phylotool.aln.fasta")
+    code, seconds = timed([phylotool, "msa", "--alphabet", "protein", tfa, "-o", aln])
+    if code != 0:
+        row["status"] = "saturated" if code == 1 else "error"
+        return row
+    row["status"] = "ok"
+    row["t_msa"] = f"{seconds:.3f}"
+    row["sp_phylotool"] = f"{sp_score.sp_score(reference, sp_score.read_fasta(aln)):.4f}"
+    if shutil.which("mafft"):
+        mafft_aln = os.path.join(work, "mafft.aln.fasta")
+        with open(mafft_aln, "w") as out:
+            code, seconds = timed(["mafft", "--auto", "--quiet", tfa], stdout=out)
+        if code == 0:
+            row["t_mafft"] = f"{seconds:.3f}"
+            row["sp_mafft"] = f"{sp_score.sp_score(reference, sp_score.read_fasta(mafft_aln)):.4f}"
+    return row
+
+
 def main():
     p = argparse.ArgumentParser(description="Time phylotool and score it against a simulated truth.")
     p.add_argument("--phylotool", required=True, help="path to the phylotool start script")
     p.add_argument("--grid", choices=sorted(GRIDS), required=True)
+    p.add_argument("--balibase", default="", help="BAliBASE references to run: RV11,RV12,... or all")
     p.add_argument("--out", required=True, help="CSV file to write")
     a = p.parse_args()
 
@@ -128,6 +174,13 @@ def main():
         row = {"dataset": name, "taxa": len(seqs), "length": max(map(len, seqs.values()))}
         rows.append(bench(a.phylotool, os.path.abspath(path), work, row))
         print(f"{name}: {row['status']}", flush=True)
+
+    refs = BALIBASE_REFS if a.balibase == "all" else [r for r in a.balibase.split(",") if r]
+    if refs and not os.path.isdir(BALIBASE_DIR):
+        sys.exit("BAliBASE not found; run python3 benchmark/fetch_balibase.py first")
+    for name, tfa, msf in balibase_sets(BALIBASE_DIR, refs):
+        rows.append(bench_balibase(a.phylotool, name, tfa, msf, os.path.join(HERE, "work", "bali", name)))
+        print(f"{name}: {rows[-1]['status']}", flush=True)
 
     with open(a.out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
