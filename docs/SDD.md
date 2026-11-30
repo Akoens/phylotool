@@ -85,7 +85,8 @@ alignment does not feed the pipeline, and protein is the largest change.
 As a researcher, I want to load sequences from a FASTA file, so that I can
 analyse my own data.
 
-- AC: multi-record FASTA is parsed into id + sequence pairs.
+- AC: multi-record FASTA is parsed into id + sequence pairs. The id is the
+  first word of the header line; a repeated id is rejected.
 - AC: a malformed or empty file gives a clear error and a non-zero exit code.
 - AC: sequences are validated as DNA: A, C, G, T/U and the IUPAC ambiguity
   codes (N, R, Y, S, W, K, M, B, D, H, V). Anything else is rejected with a
@@ -93,6 +94,8 @@ analyse my own data.
 - AC: lowercase is accepted and normalised to uppercase.
 - AC: a file mixing T and U is rejected with an error. A file with only U is
   converted to T internally.
+- AC: `align`, `msa` and `run` need at least 2 records and reject a file with
+  fewer as invalid input.
 
 **2. Pairwise global alignment** (Align)
 As a researcher, I want to globally align two sequences (Needleman-Wunsch), so
@@ -108,7 +111,12 @@ that I can see how similar they are end to end.
 As a researcher, I want to locally align two sequences (Smith-Waterman), so
 that I can find conserved regions in otherwise divergent sequences.
 
-- AC: outputs the best local alignment, its score and start positions.
+- AC: outputs the best local alignment, its score and start positions
+  (1-based). A score of 0 gives an empty alignment with start positions 0.
+- AC: linear gaps only: gap open and gap extend must be equal, otherwise it is
+  a usage error.
+- AC: ties are resolved in a fixed order: diagonal, then up, then left; among
+  equally high cells the one with the smallest row, then column, is used.
 
 **4. Configurable gap penalties** (Align, Cli)
 As a researcher, I want to choose linear or affine (Gotoh) gap penalties from
@@ -133,7 +141,8 @@ compare a whole gene family at once.
 As a researcher, I want pairwise evolutionary distances computed from an
 alignment (Jukes-Cantor), so that I can build a tree from them.
 
-- AC: outputs a symmetric matrix with a zero diagonal, in PHYLIP format.
+- AC: outputs a symmetric matrix with a zero diagonal, in relaxed PHYLIP
+  format: ids are written in full, not cut or padded to 10 characters.
 - AC: saturated pairs (p >= 0.75, distance undefined) are reported, not
   silently dropped.
 - AC: by default each pair ignores the columns where either sequence has a
@@ -163,6 +172,11 @@ can judge how reliable each split is.
 - AC: a replicate resamples alignment columns with replacement, recomputes the
   distances, rebuilds the tree, and counts how often each split of the
   original tree appears.
+- AC: support is written as the label of the internal node below each edge, as
+  a percentage rounded to a whole number.
+- AC: a replicate whose distances are saturated is skipped and the number of
+  skipped replicates is reported on stderr; support is counted over the
+  replicates that ran. When every replicate is skipped, the input is rejected.
 
 **9. One command pipeline** (Pipeline, Cli)
 As a researcher, I want to go from FASTA to a tree in one command, so that I
@@ -261,7 +275,8 @@ Architectural decisions are kept here as they are made.
 Decision: the MVP supports DNA only. Alignment is scored through a
 `ScoringMatrix` over an `Alphabet` abstraction in Model. Consequence: protein
 (story 11) adds an alphabet, a matrix and a distance model, and does not change
-the Align algorithms.
+the Align algorithms. An `Alphabet` carries its own ambiguity codes, because
+the IUPAC codes for protein differ from those for DNA.
 
 **ADR-2: picoCLI for the command line.**
 Decision: use picoCLI for subcommands, options and help (story 10). Each
@@ -274,13 +289,17 @@ Decision: test cases are written before the code they cover (see 1.2).
 Decision: the MSA guide tree is built from pairwise alignment distances with UPGMA;
 sequences are merged along it, profile against profile. Alternative considered:
 aligning in input order, which is simpler but gives worse results.
-Consequence: Tree contains both UPGMA and neighbour joining.
+Consequence: Tree contains both UPGMA and neighbour joining. `Upgma` only
+builds the topology of the guide tree, so its branch lengths stay 0.
 
 **ADR-5: Strategy pattern for models.**
 Decision: gap penalty, distance model and scoring are interfaces with one
 implementation each in the MVP. Algorithms receive them through the
 constructor. Consequence: affine gaps (story 4) and protein distances (story
-11) are new implementations; `AffineGap` was added this way.
+11) are new implementations; `AffineGap` was added this way. The command
+line always builds an `AffineGap`; equal open and extend values make it a
+linear gap, and `ProfileAligner.of` then picks `NeedlemanWunsch` (ADR-8).
+`LinearGap` stays for code that wants a single gap value.
 
 **ADR-6: Template Method for file readers.**
 Decision: `ReaderTemplate` fixes the order of every read: load the file, parse
@@ -303,6 +322,20 @@ Decision: affine gaps get their own `Gotoh` class with three states per cell.
 and `Gotoh` otherwise. Alternative considered: one aligner that always keeps
 three states. Consequence: linear gaps keep the faster single-state path, and
 their output stays byte-identical to the golden files.
+
+Why separate classes and no shared base class: the aligners share what they
+have in common through composition, not inheritance. `NeedlemanWunsch` and
+`Gotoh` both implement the `ProfileAligner` interface and both use
+`ColumnScores` for column scores and for rebuilding the aligned rows. What is
+left in each class is the dynamic programming itself, and that is exactly
+where they differ: one score per cell against three, a different recurrence,
+and a different traceback. An abstract base class would hold nothing but empty
+hooks for those parts. `SmithWaterman` does not implement `ProfileAligner` at
+all: it aligns two plain sequences, not profiles, and its result also holds
+start positions, so it cannot stand in where a global profile aligner is
+expected. Keeping the classes apart also lets each one be tested on its own
+(for example `GotohTest` checks that `Gotoh` with equal gap values gives the
+same score as `NeedlemanWunsch`).
 
 ### 3.4 UML
 
@@ -351,7 +384,12 @@ has `-h`/`--help` and `-V`/`--version`.
 Exit codes: 0 on success; 1 on invalid input data (`InvalidInputException`,
 for example a character that is not DNA or saturated distances); 2 on invalid
 usage (picoCLI's `ParameterException`, for example an unknown option, a
-positive gap penalty or `--max-gap-fraction` outside 0 to 1).
+positive gap penalty or `--max-gap-fraction` outside 0 to 1) and on any other
+error, such as an output file that cannot be written.
+
+Chaining the stage subcommands (`msa`, then `distance`, then `tree`) passes
+the distances through a PHYLIP file with 6 decimals. Branch lengths can then
+differ from `run` in the 6th decimal; the topology is the same.
 
 ## 5. Test cases
 
