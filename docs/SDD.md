@@ -39,7 +39,8 @@ test cases, and only then write the code (ADR-3).
 The course requires:
 
 1. A working tool (the MVP below).
-2. An analysis and benchmark of the tool (section 5.2).
+2. An analysis and benchmark of the tool (section 5.2,
+   [benchmark.md](benchmark.md) and [analysis.md](analysis.md)).
 3. UML diagrams (section 3.4).
 4. A video about an OOP concept, made separately from this project.
 
