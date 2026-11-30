@@ -9,7 +9,7 @@ import picocli.CommandLine.Command;
  * subcommands; each lives in its own class (ADR-2).
  */
 @Command(name = "phylotool", mixinStandardHelpOptions = true, version = "phylotool 0.1",
-    description = "DNA FASTA to Newick tree.",
+    description = "DNA or protein FASTA to Newick tree.",
     subcommands = {RunCommand.class, AlignCommand.class, MsaCommand.class, DistanceCommand.class,
         TreeCommand.class, BootstrapCommand.class})
 public class App implements Runnable {

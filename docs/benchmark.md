@@ -148,10 +148,10 @@ The measured exponents come from the growth table above (at 80 taxa, and at 2,00
 ## Limits
 
 - Jukes-Cantor (DNA) assumes equal base frequencies and equal substitution rates; Poisson (protein) assumes the same for the 20 amino acids. Neither models rate differences between sites.
-- Gaps are linear for the DNA rows (-2 per position, the default) and affine for the protein row (-11 to open, -1 to extend, the protein default).
+- Gaps are linear for the DNA rows (-2 per position, the default) and affine for the protein rows and BAliBASE (-11 to open, -1 to extend, the protein default).
 - Cytochrome c is short (about 105 residues), so its tree rests on few sites; bootstrap support (`run --bootstrap`) shows how firm each branch is.
 - BAliBASE is scored over all reference columns, not only the core blocks, and only for alignments: it has no reference trees.
 - End gaps cost the same as internal gaps, which hurts on sequences with terminal extensions (RV40).
 - The guide tree for the multiple alignment is UPGMA, which assumes a molecular clock.
 - Pairwise alignment keeps a traceback of length × length bytes, so memory grows with length squared (25 MB per alignment at 5,000 bases, one per core during the pairwise stage).
-- All runs are on one laptop with a single seed set; the 100 × 5,000 point was run once.
+- All runs are on one laptop with a single seed set; the 100 × 5,000 point and the BAliBASE sets were run once each.

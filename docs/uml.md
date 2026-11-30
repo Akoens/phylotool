@@ -1,6 +1,6 @@
 # UML diagrams
 
-Three diagrams of phylotool as the code is now. Base package: `nl.afkoens.phylotool`.
+Four diagrams of phylotool as the code is now. Base package: `nl.afkoens.phylotool`.
 
 ## Components
 
@@ -61,6 +61,10 @@ classDiagram
     +ids List~String~
     +d double[][]
   }
+  class InvalidInputException {
+    <<exception>>
+    bad input data, exit code 1
+  }
   class Tree {
     <<record>>
     +leaf(String name) Tree$
@@ -114,6 +118,16 @@ classDiagram
   class SmithWaterman {
     +align(String a, String b) Result
   }
+  class ColumnScores {
+    ~gapA double[]
+    ~gapB double[]
+    ~residuesA double[]
+    ~residuesB double[]
+    ~pair(int i, int j) double
+    ~rows(List~String~ a, List~String~ b, CharSequence moves)$ List~String~
+  }
+  NeedlemanWunsch ..> ColumnScores
+  Gotoh ..> ColumnScores
   ScoringMatrix <|.. MatchMismatch
   ScoringMatrix <|.. Blosum62
   GapPenalty <|.. LinearGap
@@ -213,6 +227,65 @@ classDiagram
   Bootstrap ..> Tree
 ```
 
+## Command line
+
+`App` holds the subcommands; each subcommand class mixes in the shared options it needs (picocli `@Mixin`).
+
+```mermaid
+classDiagram
+  class App {
+    +main(String[] args)$
+    +commandLine()$ CommandLine
+  }
+  class RunCommand
+  class AlignCommand
+  class MsaCommand
+  class DistanceCommand
+  class TreeCommand
+  class BootstrapCommand {
+    ~treeBuilder(double maxGapFraction, Alphabet a)$ Function
+    ~annotate(Alignment aln, Tree original, int replicates, long seed, Function builder)$ Tree
+  }
+  class OutputOption {
+    ~write(String text)
+  }
+  class GapOptions {
+    ~penalty(Alphabet a, boolean local) GapPenalty
+    ~aligner(Alphabet a) ProfileAligner
+  }
+  class MaxGapFractionOption {
+    ~value() double
+  }
+  class AlphabetOption {
+    ~fixed() Alphabet
+    ~report(Alphabet used)
+  }
+  App --> RunCommand
+  App --> AlignCommand
+  App --> MsaCommand
+  App --> DistanceCommand
+  App --> TreeCommand
+  App --> BootstrapCommand
+  RunCommand --> OutputOption
+  RunCommand --> GapOptions
+  RunCommand --> MaxGapFractionOption
+  RunCommand --> AlphabetOption
+  RunCommand ..> BootstrapCommand
+  AlignCommand --> OutputOption
+  AlignCommand --> GapOptions
+  AlignCommand --> AlphabetOption
+  MsaCommand --> OutputOption
+  MsaCommand --> GapOptions
+  MsaCommand --> AlphabetOption
+  DistanceCommand --> OutputOption
+  DistanceCommand --> MaxGapFractionOption
+  DistanceCommand --> AlphabetOption
+  TreeCommand --> OutputOption
+  BootstrapCommand --> OutputOption
+  BootstrapCommand --> MaxGapFractionOption
+  BootstrapCommand --> AlphabetOption
+```
+
 ## Sequence of `phylotool run`
 
 The calls from the `run` subcommand to the Newick output, in the order `RunCommand` and `Pipeline` make them.
@@ -223,6 +296,7 @@ sequenceDiagram
   participant RunCommand
   participant MaxGapFractionOption
   participant AlphabetOption
+  participant GapOptions
   participant FastaReader
   participant Pipeline
   participant ProgressiveAligner
@@ -236,6 +310,9 @@ sequenceDiagram
   RunCommand->>FastaReader: read(input), alphabet forced or detected
   FastaReader-->>RunCommand: List of Sequence, alphabet()
   RunCommand->>AlphabetOption: report(alphabet), stderr line when protein was detected
+  RunCommand->>GapOptions: aligner(alphabet)
+  GapOptions-->>RunCommand: ProfileAligner with ScoringMatrix.of(alphabet)
+  RunCommand->>RunCommand: new Pipeline(ProgressiveAligner, DistanceCalculator(DistanceModel.of(alphabet)))
   RunCommand->>Pipeline: run(sequences, maxGapFraction)
   Pipeline->>Pipeline: Sequence.requireAtLeastTwo(sequences)
   Pipeline->>ProgressiveAligner: align(sequences)
@@ -249,6 +326,9 @@ sequenceDiagram
   Pipeline-->>RunCommand: Result(alignment, distances, tree)
   opt --alignment-out or --matrix-out given
     RunCommand->>RunCommand: write Writers.fasta / Writers.phylip to file
+  end
+  opt --bootstrap n greater than 0
+    RunCommand->>RunCommand: BootstrapCommand.annotate(alignment, tree, ...) adds support values
   end
   RunCommand->>OutputOption: write(tree.toNewick())
   OutputOption-->>User: Newick on stdout or in the -o file
